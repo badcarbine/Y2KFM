@@ -59,6 +59,19 @@ final class ThemeKitTests: XCTestCase {
         XCTAssertEqual(FileIcon.kind(path: "/", isDirectory: true, isVolume: true, home: home), .hardDisk)
     }
 
+    func testPixelFont() {
+        let f = PixelFont.millennium
+        XCTAssertEqual(f.width("I"), 2)
+        XCTAssertEqual(f.width("Il"), 5)
+        XCTAssertGreaterThan(f.width("Macintosh HD"), 60)
+        XCTAssertEqual(f.truncated("Macintosh HD", to: 40).last, "…")
+        XCTAssertLessThanOrEqual(f.width(f.truncated("Macintosh HD", to: 40)), 40)
+        var img = Bitmap(width: 40, height: 16, fill: 0xFFFF_FFFF)
+        f.draw("Hi", into: &img, x: 0, y: 0, color: .black)
+        XCTAssertEqual(img[0, f.capTop], RGB.black.argb)        // top of the H
+        XCTAssertEqual(img[2, f.capTop], 0xFFFF_FFFF)           // between its strokes
+    }
+
     func testPNGHeader() {
         let png = PNG.encode(Bitmap(width: 3, height: 2, fill: 0xFF00_FF00))
         XCTAssertEqual(Array(png[0..<8]), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])

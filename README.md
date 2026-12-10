@@ -13,8 +13,7 @@ menus and icons all come from the selected scheme.
 
 *MacPlaza, a Kaleidoscope 2 scheme, opened from its `.sit`.*
 
-The text in these pictures was added afterwards in Exo 2 for the preview;
-the app draws text itself.
+All text is in Millennium 12, Y2KFM's own pixel font.
 
 ## Status
 
@@ -106,8 +105,11 @@ every icon kind, and `text.json`, which lists where each piece of text goes.
 
 ## Font
 
-The app's text is set in **Exo 2** (in `Resources/Fonts/`), by the Exo 2
-Project Authors, under the SIL Open Font License 1.1 (`Resources/Fonts/OFL.txt`).
+The app's text is set in **Millennium 12**, a pixel font drawn for Y2KFM in
+the style of the classic Mac system font: heavy two-pixel strokes, rounded
+capitals, 16-pixel lines. Every glyph is original (`PixelFont.swift`). It
+covers ASCII, curly quotes, dashes, the ellipsis, ⌘, ©, ®, ™ and accented
+Latin letters, and like the themes it stays sharp at every scale.
 
 ## Credits
 

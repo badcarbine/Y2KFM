@@ -2,19 +2,10 @@
 //
 //   y2kfm-preview <scheme.sit|.sit.hqx|.rsrc> <out-dir> [accent-index] [scale]
 //
-// Writes scene.png (1x), scene-<scale>x.png and text.json: where each piece
-// of text goes (the app draws text with the system; this tool leaves it out).
+// Writes scene.png (1x), scene-<scale>x.png and icons.png.
 
 import Foundation
 import ThemeKit
-
-struct Text: Encodable {
-    var x: Int, y: Int, w: Int, h: Int
-    var text: String
-    var color: String
-    var align: String       // left, center
-    var bold = false
-}
 
 let args = CommandLine.arguments
 guard args.count >= 3 else {
@@ -35,14 +26,14 @@ print("scheme: \(theme.name)  (\(theme.isLayoutScheme ? "Kaleidoscope 2" : "Kale
 print("accents: \(theme.accents.map(\.name).joined(separator: ", "))")
 print("accent in use: \(theme.accent?.name ?? "-")")
 
-var texts: [Text] = []
 func hex(_ c: RGB) -> String { String(format: "#%02X%02X%02X", c.r, c.g, c.b) }
-func text(_ s: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ c: RGB, center: Bool = false, bold: Bool = false) {
-    texts.append(Text(x: x, y: y, w: w, h: h, text: s, color: hex(c), align: center ? "center" : "left", bold: bold))
-}
-func approxWidth(_ s: String) -> Int { s.count * 7 }
+let font = PixelFont.millennium
+func approxWidth(_ s: String) -> Int { font.width(s) }
 
 var scene = Bitmap(width: 900, height: 500, fill: RGB(0x66, 0x66, 0x99).argb)
+func text(_ s: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ c: RGB, center: Bool = false, bold: Bool = false) {
+    font.draw(s, into: &scene, in: IRect(x, y, w, h), color: c, centered: center)
+}
 if let p = QuickDraw.ppat(theme.fork["ppat", 16]?.data ?? []) { scene.tile(p, 0, 0, scene.width, scene.height) }
 
 func place(_ img: Bitmap, _ layout: FrameLayout, _ x: Int, _ y: Int, title: String, bold: Bool = true) -> IRect {
@@ -187,9 +178,6 @@ func write(_ img: Bitmap, _ name: String) throws {
 }
 try write(scene, "scene.png")
 try write(scene.scaled(by: scale), "scene-\(scale)x.png")
-let enc = JSONEncoder()
-enc.outputFormatting = [.prettyPrinted]
-try enc.encode(texts).write(to: outDir.appendingPathComponent("text.json"))
 
 // every icon the scheme has, for checking
 var sheet = Bitmap(width: 40 * 8, height: 40 * ((IconKind.allCases.count + 7) / 8), fill: RGB.white.argb)
