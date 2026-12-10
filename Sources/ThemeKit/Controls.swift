@@ -141,25 +141,37 @@ extension Theme {
             }
             return out
         }
-        let track = cicn(-10224)
-        if let t = track {
-            // fill the middle from the piece's centre column
-            let mid = t.width / 2
-            out.draw(t.stretched(w, h, left: mid, right: t.width - mid - 1, top: 3, bottom: 3, solid: true), at: 0, 0)
-        } else {
+        // Kaleidoscope 1: both pieces are 12x14 pictures of a short bar. Two
+        // columns of frame at each side; the fill has a 2-column cap at each
+        // end; the track starts with a shadow (its columns 2-4) where the
+        // fill stops. Middles are one repeated column.
+        guard let track = cicn(-10224), track.width >= 12 else {
             let tc = titleColors(active: true)
             out.fill(0, 0, w, h, content)
             out.frameRect(0, 0, w, h, tc.frame)
+            if let v = value { out.fill(1, 1, Int(Double(w - 2) * min(1, max(0, v))), h - 2, selection) }
+            return out
         }
+        let tw = track.width
+        out.draw(track.stretched(w, h, left: 5, right: tw - 9, top: 0, bottom: 0, solid: true), at: 0, 0)
+        let span = w - 4
         if let v = value {
-            let fw = max(6, Int(Double(w) * min(1, max(0, v))))
-            if let id = accent?.progressID, let fill = cicn(id) {
-                out.draw(fill.stretched(fw, h, corner: 3), at: 0, 0)
-            } else {
-                out.fill(1, 1, fw - 2, h - 2, selection)
+            let fw = Int((Double(span) * min(1, max(0, v))).rounded())
+            if fw > 0, let id = accent?.progressID, let fill = cicn(id), fill.width >= 12 {
+                let body = fill.crop(2, 0, fill.width - 4, fill.height)
+                var bar = body.stretched(max(fw, 4), h, left: 2, right: 2, top: 0, bottom: 0, solid: true)
+                if fw < 4 { bar = bar.crop(0, 0, fw, h) }
+                out.draw(bar, at: 2, 0)
+                // the track's shadow edge right after the fill
+                if fw < span {
+                    let edge = track.crop(2, 0, min(3, span - fw), h)
+                    out.draw(edge, at: 2 + fw, 0)
+                }
+            } else if fw > 0 {
+                out.fill(2, 2, fw, h - 4, selection)
             }
         } else if let id = accent?.patternID, let pat = ppat(id) {
-            out.tile(pat, 1, 1, w - 2, h - 2, anchorX: phase, anchorY: 1)
+            out.tile(pat, 2, 2, span, h - 4, anchorX: phase, anchorY: 2)
         }
         return out
     }
