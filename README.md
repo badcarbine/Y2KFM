@@ -7,6 +7,10 @@ the theming add-on for Mac OS 8 and 9. It runs on the normal macOS desktop
 (the menu bar stays macOS's), but its own windows, buttons, scroll bars,
 menus and icons all come from the selected scheme.
 
+![Y2KFM running on macOS with the Syzygy scheme: the Settings window and a browser window](docs/y2kfm-running.jpg)
+
+*Y2KFM on macOS with the Syzygy scheme: Settings and a browser window in list view.*
+
 ![Studio Gray, drawn by ThemeKit](docs/studio-gray-preview.png)
 
 *Studio Gray, the built-in theme, drawn by ThemeKit at 200%.*
