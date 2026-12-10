@@ -145,7 +145,10 @@ public final class Theme {
     /// The colour of a selection: the accent, or the scheme's menu highlight.
     public var selection: RGB {
         if let a = accent { return a.color }
-        if let img = cicn(-12236) ?? cicn(-12287), let c = img.average { return c }
+        // Kaleidoscope 2: the selected menu item's pattern or picture
+        for img in [ppat(-12238), cicn(-12238), ppat(-12236), cicn(-12236), cicn(-12287)] {
+            if let c = img?.average { return c }
+        }
         return RGB(0x33, 0x33, 0x99)
     }
 
@@ -250,3 +253,4 @@ extension String {
         return String(s)
     }
 }
+

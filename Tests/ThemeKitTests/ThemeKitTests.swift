@@ -30,8 +30,19 @@ final class ThemeKitTests: XCTestCase {
         XCTAssertNotNil(l.closeBox)
         XCTAssertNotNil(l.zoomBox)
         let ins = t.frameInsets()
-        XCTAssertEqual(l.width, 200 + ins.left + ins.right)
-        XCTAssertEqual(l.height, 100 + ins.top + ins.bottom)
+        XCTAssertEqual(l.width - l.shadow, 200 + ins.left + ins.right)
+        XCTAssertEqual(l.height - l.shadow, 100 + ins.top + ins.bottom)
+    }
+
+    func testControlsFromSmallIcons() throws {
+        let t = try studioGray()
+        // Studio Gray's check boxes, radio buttons and scroll arrows are its 'ics8' icons
+        XCTAssertNotNil(t.ics(-10233))
+        XCTAssertNotNil(t.ics(-10219))
+        XCTAssertNotNil(t.ics(-10204))
+        let bar = t.scrollBar(vertical: true, length: 120, thumb: 0.5)
+        XCTAssertEqual(bar.width, 16)
+        XCTAssertEqual(bar.height, 120)
     }
 
     func testIcons() throws {

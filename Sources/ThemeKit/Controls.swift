@@ -32,74 +32,81 @@ extension Theme {
 
     /// Text colour on a push button.
     public func buttonTextColor(_ state: ControlState) -> RGB {
-        // the scheme marks it with a dash in the middle of the button piece
         let id = state == .pressed ? -10238 : (state == .disabled ? -10240 : -10239)
+        if isLayoutScheme, let p = cicn(id) {
+            // a picture of a button: light text on a dark face, dark on light
+            let face = p.crop(3, 3, max(1, p.width - 6), max(1, p.height - 6)).average ?? .white
+            let t: RGB = face.luma < 140 ? .white : .black
+            return state == .disabled ? t.mix(face, 120) : t
+        }
+        // Kaleidoscope 1 marks it with a dash in the middle of the button piece
         if let p = cicn(id), let c = p.color(p.width / 2, p.height / 2) { return c }
         return state == .disabled ? RGB(0x88, 0x88, 0x88) : (state == .pressed ? .white : .black)
     }
 
     // MARK: scroll bar
 
-    /// A scroll bar `length` pixels long. thumb: (start, length) along the
-    /// track, nil when everything is in view. pressedPart: 0 none, 1 first
-    /// arrow, 2 second arrow, 3 thumb.
-    public func scrollBar(vertical: Bool, length: Int, thumb: (start: Int, length: Int)?,
+    /// A Platinum scroll bar, 16 pixels thick and `length` long, its border
+    /// lines included (place it so they overlap the window's). Both arrows sit
+    /// together at the end, as in Mac OS 8. `thumb` is 0...1, or nil when
+    /// everything is in view. `pressedPart`: 0 none, 1 back arrow, 2 forward
+    /// arrow, 3 thumb.
+    public func scrollBar(vertical v: Bool, length: Int, thumb: Double?,
                           active: Bool = true, pressedPart: Int = 0) -> Bitmap {
         let t = 16
-        var out = vertical ? Bitmap(width: t, height: length) : Bitmap(width: length, height: t)
-        let tc = titleColors(active: true)
-        let enabled = active && thumb != nil
+        var out = v ? Bitmap(width: t, height: length) : Bitmap(width: length, height: t)
+        func put(_ img: Bitmap, _ pos: Int) { out.draw(img, at: v ? 0 : pos, v ? pos : 0) }
+        func piece(_ id: Int, _ len: Int) -> Bitmap? {
+            guard let p = cicn(id) else { return nil }
+            return p.stretched(v ? t : len, v ? len : t, corner: 3, solid: true)
+        }
+        if !active {
+            if let p = piece(v ? -8280 : -8288, length) { put(p, 0) }
+            return out
+        }
+        let arrowsAt = length - 31
         // the track
-        let trackPat = ppat(vertical ? -8278 : -8286)
-        let empty = cicn(vertical ? -8279 : -8287)
-        let disabled = cicn(vertical ? -8280 : -8288)
-        if !enabled, let d = active ? empty : disabled {
-            let s = d.stretched(vertical ? t : length, vertical ? length : t, corner: 2)
-            out.draw(s, at: 0, 0)
-        } else if let p = trackPat {
-            out.tile(p, 0, 0, out.width, out.height)
-            out.frameRect(0, 0, out.width, out.height, tc.frame)
+        let scrollable = thumb != nil
+        if let p = piece(v ? (scrollable ? -8278 : -8279) : (scrollable ? -8286 : -8287), arrowsAt + 1) {
+            put(p, 0)
         } else {
-            out.fill(0, 0, out.width, out.height, content.mix(.black, 40))
+            let tc = titleColors(active: true)
+            out.fill(0, 0, out.width, out.height, tc.background)
             out.frameRect(0, 0, out.width, out.height, tc.frame)
         }
-        // the arrows
-        func arrowBox(_ pressed: Bool) -> Bitmap? {
-            if !enabled { return nil }
-            return cicn(vertical ? (pressed ? -8277 : -8278) : (pressed ? -8285 : -8286))
-        }
-        for (i, pos) in [0, length - t].enumerated() {
+        // the arrows: back then forward
+        for i in 0..<2 {
+            let dir = v ? i : 2 + i                   // up, down, left, right
             let pressed = pressedPart == i + 1
-            let x = vertical ? 0 : pos, y = vertical ? pos : 0
-            if let b = arrowBox(pressed) {
-                out.draw(b.width == t && b.height == t ? b : b.stretched(t, t, corner: 3), at: x, y)
+            let id = scrollable ? (pressed ? -10200 : -10204) + dir : -10208 + dir
+            let pos = arrowsAt + i * 15
+            if let a = ics(id) ?? ics(-10204 + dir) {
+                put(a, pos)
             } else {
-                out.fill(x, y, t, t, content)
-                out.frameRect(x, y, t, t, tc.frame)
+                let x = v ? 0 : pos, y = v ? pos : 0
+                out.fill(x, y, t, t, RGB(0xBB, 0xBB, 0xBB)); out.frameRect(x, y, t, t, RGB(0x44, 0x44, 0x44))
+                if scrollable { drawArrow(&out, x: x, y: y, size: t, direction: dir, RGB(0x44, 0x44, 0x44)) }
             }
-            let ink = enabled ? (pressed ? RGB.white : RGB.black) : RGB(0x99, 0x99, 0x99)
-            drawArrow(&out, x: x, y: y, size: t, direction: vertical ? (i == 0 ? 0 : 1) : (i == 0 ? 2 : 3), ink)
         }
-        // the thumb
-        if enabled, let th = thumb {
-            let trackLen = length - 2 * t
-            let tl = max(16, min(th.length, trackLen))
-            let ts = max(0, min(th.start, trackLen - tl))
+        // the thumb: a fixed-size square, as Mac OS 8 drew it
+        if let pos = thumb {
             let pressed = pressedPart == 3
-            var piece: Bitmap?
-            if let base = accent?.thumbBaseID {
-                piece = cicn(base + (vertical ? 0 : 2) + (pressed ? 1 : 0))
-            }
-            let w = vertical ? t : tl, h = vertical ? tl : t
-            let x = vertical ? 0 : t + ts, y = vertical ? t + ts : 0
-            if let p = piece {
-                out.draw(p.stretched(w, h, corner: 4), at: x, y)
-            } else {
-                out.fill(x, y, w, h, selection.mix(.white, pressed ? 40 : 100))
-                out.frameRect(x, y, w, h, tc.frame)
+            var img: Bitmap?
+            if let base = accent?.thumbBaseID { img = cicn(base + (v ? 0 : 2) + (pressed ? 1 : 0)) }
+            if img == nil { img = cicn(v ? -8272 : -8271) }
+            if let th = img {
+                let size = v ? th.height : th.width
+                let room = max(0, arrowsAt + 1 - size)
+                put(th, Int((Double(room) * min(1, max(0, pos))).rounded()))
             }
         }
         return out
+    }
+
+    /// The thumb's length along a scroll bar (it doesn't change with content).
+    public func scrollThumbLength(vertical: Bool) -> Int {
+        guard let base = accent?.thumbBaseID, let th = cicn(base + (vertical ? 0 : 2)) else { return 16 }
+        return vertical ? th.height : th.width
     }
 
     /// A small filled triangle. direction: 0 up, 1 down, 2 left, 3 right.
@@ -207,32 +214,56 @@ extension Theme {
         return out
     }
 
-    // MARK: check box and radio button
+    // MARK: check box, radio button, disclosure triangle
 
-    public func checkBox(checked: Bool, state: ControlState = .normal) -> Bitmap {
-        var out = Bitmap(width: 12, height: 12)
-        let tc = titleColors(active: true)
-        let ink = state == .disabled ? RGB(0x99, 0x99, 0x99) : tc.frame
-        out.fill(0, 0, 12, 12, ink)
-        out.fill(1, 1, 10, 10, state == .pressed ? tc.dark.mix(.white, 140) : .white)
-        out.fill(1, 1, 10, 1, state == .pressed ? tc.dark : tc.light.mix(.black, 20))
-        if checked {
-            for i in 0..<6 {
-                out.fill(3 + i, 3 + i, 1, 1, ink); out.fill(8 - i, 3 + i, 1, 1, ink)
-                out.fill(4 + i, 3 + i, 1, 1, ink); out.fill(7 - i, 3 + i, 1, 1, ink)
-            }
+    /// value: 0 off, 1 on, 2 mixed.
+    public func checkBox(value: Int, state: ControlState = .normal) -> Bitmap {
+        let group = state == .disabled ? -10240 : (state == .pressed ? -10232 : -10236)
+        // Platinum's check box is crossed: the group is off, check, mixed, cross
+        let index = value == 1 ? 3 : (value == 2 ? 2 : 0)
+        if let b = ics(group + index) ?? ics(group + (value == 1 ? 1 : index)) { return b }
+        let k2 = state == .disabled ? -9504 : (state == .pressed ? -9502 : -9503)
+        if let b = cicn(k2 + 3 * min(value, 2)) { return b }
+        return drawnCheckBox(value: value, state: state)
+    }
+
+    public func radioButton(value: Int, state: ControlState = .normal) -> Bitmap {
+        let base = state == .disabled ? -10224 : (state == .pressed ? -10216 : -10220)
+        if let b = ics(base + min(value, 2)) { return b }
+        let k2 = state == .disabled ? -9492 : (state == .pressed ? -9490 : -9491)
+        if let b = cicn(k2 + 3 * min(value, 2)) { return b }
+        return drawnRadio(on: value == 1, state: state)
+    }
+
+    /// The Finder's list-view triangle: pointing right (closed) or down (open).
+    public func disclosureTriangle(open: Bool, state: ControlState = .normal) -> Bitmap {
+        if let b = ics(open ? -4034 : -4033) { return b }
+        if let b = cicn(open ? (state == .pressed ? -10102 : -10103) : (state == .pressed ? -10110 : -10111)) { return b }
+        var out = Bitmap(width: 9, height: 9)
+        for k in 0..<5 {
+            if open { out.fill(k, k, 9 - 2 * k, 1, RGB(0x44, 0x44, 0x44)) }
+            else { out.fill(k, k, 1, 9 - 2 * k, RGB(0x44, 0x44, 0x44)) }
         }
         return out
     }
 
-    public func radioButton(on: Bool, state: ControlState = .normal) -> Bitmap {
+    func drawnCheckBox(value: Int, state: ControlState) -> Bitmap {
         var out = Bitmap(width: 12, height: 12)
-        let tc = titleColors(active: true)
-        let ink = state == .disabled ? RGB(0x99, 0x99, 0x99) : tc.frame
+        let ink = state == .disabled ? RGB(0x99, 0x99, 0x99) : RGB(0x22, 0x22, 0x22)
+        out.fill(0, 0, 12, 12, ink)
+        out.fill(1, 1, 10, 10, state == .pressed ? RGB(0x88, 0x88, 0x88) : RGB(0xDD, 0xDD, 0xDD))
+        if value == 1 { for i in 2..<10 { out.fill(i, i, 1, 1, ink); out.fill(11 - i, i, 1, 1, ink) } }
+        if value == 2 { out.fill(3, 5, 6, 2, ink) }
+        return out
+    }
+
+    func drawnRadio(on: Bool, state: ControlState) -> Bitmap {
+        var out = Bitmap(width: 12, height: 12)
+        let ink = state == .disabled ? RGB(0x99, 0x99, 0x99) : RGB(0x22, 0x22, 0x22)
         let rows: [(Int, Int)] = [(4, 4), (2, 8), (1, 10), (1, 10), (0, 12), (0, 12), (0, 12), (0, 12), (1, 10), (1, 10), (2, 8), (4, 4)]
         for (y, r) in rows.enumerated() { out.fill(r.0, y, r.1, 1, ink) }
         for (y, r) in rows.enumerated() where r.1 > 2 && y > 0 && y < 11 {
-            out.fill(r.0 + 1, y, r.1 - 2, 1, state == .pressed ? tc.dark.mix(.white, 140) : .white)
+            out.fill(r.0 + 1, y, r.1 - 2, 1, RGB(0xDD, 0xDD, 0xDD))
         }
         if on { out.fill(4, 3, 4, 6, ink); out.fill(3, 4, 6, 4, ink) }
         return out
@@ -240,8 +271,12 @@ extension Theme {
 
     // MARK: grow box, menus
 
+    /// The grow box for the bottom-right corner, 16x16 with its top and left
+    /// border lines: place it so they overlap the scroll bars'.
     public func growBox(active: Bool) -> Bitmap? {
-        cicn(active ? -14330 : -14334)
+        if isLayoutScheme { return cicn(active ? -14333 : -14334) }
+        guard let g = cicn(active ? -14330 : -14334) else { return nil }
+        return g.crop(0, 0, min(16, g.width), min(16, g.height))
     }
 
     /// Colours of a pull-down or pop-up menu.
@@ -249,5 +284,29 @@ extension Theme {
         let bg = cicn(-12272)?.color(0, 0) ?? cicn(-12288)?.average ?? RGB(0xDD, 0xDD, 0xDD)
         let tx: RGB = bg.luma < 128 ? .white : .black
         return (bg, tx, selection, selectionText, tx.mix(bg, 130))
+    }
+}
+
+extension Theme {
+    /// A raised strip, like the Finder's "3 items, 2 GB available" bar or a
+    /// list-view column title.
+    public func placard(width w: Int, height h: Int, pressed: Bool = false) -> Bitmap {
+        if isLayoutScheme, let p = cicn(pressed ? -9790 : -9791) {
+            return p.stretched(w, h, corner: corner(pressed ? -9790 : -9791, default: 3), solid: true)
+        }
+        let c = platinumColors(.document, active: true)
+        var out = Bitmap(width: w, height: h)
+        out.fill(0, 0, w, h, pressed ? c.shadow : c.face)
+        out.fill(0, 0, w, 1, pressed ? c.outline : c.light)
+        out.fill(0, 0, 1, h, pressed ? c.outline : c.light)
+        out.fill(w - 1, 1, 1, h - 1, pressed ? c.face : c.shadow)
+        out.fill(1, h - 1, w - 1, 1, pressed ? c.face : c.shadow)
+        return out
+    }
+
+    /// Colours inside a Platinum window: face, light, shadow and outline.
+    public var chrome: (face: RGB, light: RGB, shadow: RGB, outline: RGB) {
+        let c = platinumColors(.document, active: true)
+        return (c.face, c.light, c.shadow, c.outline)
     }
 }

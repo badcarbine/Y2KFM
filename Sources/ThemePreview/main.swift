@@ -42,129 +42,135 @@ func text(_ s: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ c: RGB, center:
 }
 func approxWidth(_ s: String) -> Int { s.count * 7 }
 
-var scene = Bitmap(width: 820, height: 556, fill: RGB(0x66, 0x66, 0x99).argb)
-// desktop: the scheme's pattern if it has one
+var scene = Bitmap(width: 900, height: 500, fill: RGB(0x66, 0x66, 0x99).argb)
 if let p = QuickDraw.ppat(theme.fork["ppat", 16]?.data ?? []) { scene.tile(p, 0, 0, scene.width, scene.height) }
 
-func place(_ img: Bitmap, _ layout: FrameLayout, _ x: Int, _ y: Int, title: String) -> IRect {
+func place(_ img: Bitmap, _ layout: FrameLayout, _ x: Int, _ y: Int, title: String, bold: Bool = true) -> IRect {
     scene.draw(img, at: x, y)
     let t = layout.title
-    text(title, x + t.x, y + t.y, t.w, t.h, layout.titleColor, center: true, bold: true)
+    text(title, x + t.x, y + t.y, t.w, t.h, layout.titleColor, center: true, bold: bold)
     return IRect(x + layout.content.x, y + layout.content.y, layout.content.w, layout.content.h)
 }
 
-// ---- 1. an inactive Finder window behind
-do {
-    let (img, l) = theme.frame(.document, contentWidth: 300, contentHeight: 150, active: false, titleWidth: approxWidth("Documents"))
-    let c = place(img, l, 420, 18, title: "Documents")
-    for (i, (k, n)) in [(IconKind.folder, "Projects"), (.document, "Notes.txt"), (.application, "Y2KFM")].enumerated() {
-        if let ic = theme.icon(k) { scene.draw(ic, at: c.x + 24 + i * 90, c.y + 20) }
-        text(n, c.x + i * 90, c.y + 56, 80, 14, theme.text, center: true)
+/// A Finder window: placard, list or icons, scroll bars and grow box.
+func finderWindow(_ x: Int, _ y: Int, _ cw: Int, _ ch: Int, title: String, active: Bool, list: Bool) {
+    let (img, l) = theme.frame(.document, contentWidth: cw, contentHeight: ch, active: active, titleWidth: approxWidth(title))
+    let c = place(img, l, x, y, title: title)
+    let ink = active ? theme.text : theme.dimText
+    // the info placard
+    scene.draw(theme.placard(width: cw, height: 20), at: c.x, c.y)
+    text(list ? "6 items, 212.4 GB available" : "3 items, 212.4 GB available", c.x, c.y + 3, cw, 14, ink, center: true)
+    scene.fill(c.x, c.y + 20, cw, 1, theme.chrome.outline)
+    var top = c.y + 21
+    if list {
+        let cols: [(String, Int)] = [("Name", 170), ("Date Modified", 140), ("Size", cw - 15 - 310)]
+        var hx = c.x
+        for (i, (n, w)) in cols.enumerated() {
+            scene.draw(theme.listHeader(width: w, height: 17, selected: i == 0), at: hx, top)
+            text(n, hx + (i == 0 ? 24 : 5), top + 1, w - 8, 15, ink)
+            hx += w
+        }
+        top += 17
+        let rows: [(IconKind, String, String, String, Bool)] = [
+            (.application, "Applications", "Tue, Dec 7, 1999", "—", false),
+            (.folder, "Documents", "Mon, Dec 6, 1999", "—", true),
+            (.systemFolder, "System Folder", "Fri, Nov 12, 1999", "—", false),
+            (.document, "Read Me", "Wed, Oct 20, 1999", "12 K", false),
+            (.preferences, "Finder Preferences", "Thu, Dec 9, 1999", "4 K", false),
+            (.trash, "Trash", "Today", "—", false),
+        ]
+        for (i, r) in rows.enumerated() {
+            let ry = top + 2 + i * 19
+            if [.folder, .application, .systemFolder].contains(r.0) {
+                let tri = theme.disclosureTriangle(open: false)
+                scene.draw(tri, at: c.x + 5, ry + (18 - tri.height) / 2)
+            }
+            if let ic = r.4 ? theme.selectedIcon(r.0, small: true) : theme.icon(r.0, small: true) {
+                scene.draw(ic, at: c.x + 20, ry + 1)
+            }
+            if r.4 { scene.fill(c.x + 39, ry + 2, approxWidth(r.1) + 6, 15, theme.highlight) }
+            text(r.1, c.x + 42, ry + 3, 125, 14, ink)
+            text(r.2, c.x + 175, ry + 3, 135, 14, ink)
+            text(r.3, c.x + 315, ry + 3, 60, 14, ink)
+        }
+    } else {
+        for (i, (k, n)) in [(IconKind.folder, "Projects"), (.document, "Notes.txt"), (.application, "Y2KFM")].enumerated() {
+            if let ic = theme.icon(k) { scene.draw(ic, at: c.x + 24 + i * 80, c.y + 34) }
+            text(n, c.x + i * 80 - 4, c.y + 68, 88, 14, ink, center: true)
+        }
     }
+    // scroll bars overlap the content's edge lines; the grow box sits in the corner
+    let vLen = c.maxY - (top - 1) - 15 + 1
+    scene.draw(theme.scrollBar(vertical: true, length: vLen, thumb: list ? 0.0 : nil, active: active), at: c.maxX - 15, top - 1)
+    scene.draw(theme.scrollBar(vertical: false, length: cw - 15 + 2, thumb: list ? 0.3 : nil, active: active), at: c.x - 1, c.maxY - 15)
+    if let gb = theme.growBox(active: active) { scene.draw(gb, at: c.maxX - 15, c.maxY - 15) }
 }
 
-// ---- 2. the active Finder window: list view
-var frontContent = IRect(0, 0, 0, 0)
-do {
-    let cw = 420, ch = 250
-    let (img, l) = theme.frame(.document, contentWidth: cw, contentHeight: ch, active: true, titleWidth: approxWidth("Macintosh HD"))
-    let c = place(img, l, 24, 40, title: "Macintosh HD")
-    frontContent = c
-    // info strip
-    text("6 items, 212.4 GB available", c.x, c.y + 2, cw - 16, 14, theme.text, center: true)
-    scene.fill(c.x, c.y + 18, cw - 15, 1, RGB(0x99, 0x99, 0x99))
-    // column headers
-    let cols: [(String, Int)] = [("Name", 190), ("Date Modified", 130), ("Size", 85)]
-    var hx = c.x
-    for (i, (n, w)) in cols.enumerated() {
-        let wd = i == cols.count - 1 ? cw - 16 - (hx - c.x) : w
-        scene.draw(theme.listHeader(width: wd, selected: i == 0), at: hx, c.y + 19)
-        text(n, hx + 6, c.y + 20, wd - 8, 16, .black)
-        hx += wd
-    }
-    let rows: [(IconKind, String, String, String, Bool)] = [
-        (.application, "Applications", "Tue, Dec 7, 1999", "—", false),
-        (.folder, "Documents", "Mon, Dec 6, 1999", "—", true),
-        (.systemFolder, "System Folder", "Fri, Nov 12, 1999", "—", false),
-        (.document, "Read Me", "Wed, Oct 20, 1999", "12 K", false),
-        (.preferences, "Finder Preferences", "Thu, Dec 9, 1999", "4 K", false),
-        (.trash, "Trash", "Today", "—", false),
-    ]
-    for (i, r) in rows.enumerated() {
-        let y = c.y + 38 + i * 20
-        if r.4 {
-            scene.fill(c.x + 34, y + 1, 112, 18, theme.highlight)
-        }
-        let tc = theme.text
-        // disclosure triangle for folders
-        if [.folder, .application, .systemFolder].contains(r.0) {
-            let tri = RGB(0x44, 0x44, 0x44)
-            for k in 0..<4 { scene.fill(c.x + 6 + k, y + 6 + k, 1, 8 - 2 * k, tri) }
-        }
-        if let ic = r.4 ? theme.selectedIcon(r.0, small: true) : theme.icon(r.0, small: true) {
-            scene.draw(ic, at: c.x + 16, y + 2)
-        }
-        text(r.1, c.x + 36, y + 3, 150, 14, tc)
-        text(r.2, c.x + 190 + 6, y + 3, 124, 14, tc)
-        text(r.3, c.x + 320 + 6, y + 3, 80, 14, tc)
-    }
-    // scroll bars and grow box
-    scene.draw(theme.scrollBar(vertical: true, length: ch - 15, thumb: (30, 60)), at: c.maxX - 16, c.y - 1)
-    scene.draw(theme.scrollBar(vertical: false, length: cw - 15, thumb: (0, 300)), at: c.x - 1, c.maxY - 16)
-    if let g = theme.growBox(active: true) { scene.draw(g, at: c.maxX - 16, c.maxY - 16) }
-}
+finderWindow(450, 16, 300, 150, title: "Documents", active: false, list: false)
+finderWindow(20, 40, 390, 210, title: "Macintosh HD", active: true, list: true)
 
-// ---- 3. a dialog: copy progress
+// ---- a dialog like the Kaleidoscope sampler
 do {
-    let cw = 330, ch = 120
+    let cw = 250, ch = 150
     let (img, l) = theme.frame(.dialog, contentWidth: cw, contentHeight: ch, active: true, titleWidth: approxWidth("Copy"))
-    var img2 = img
-    img2.fill(l.content.x, l.content.y, cw, ch, theme.dialogBackground)
-    let c = place(img2, l, 470, 215, title: "Copy")
-    text("Copying “Holiday Photos” to Backup…", c.x + 14, c.y + 12, cw - 28, 14, theme.text)
-    scene.draw(theme.progressBar(width: cw - 28, value: 0.62), at: c.x + 14, c.y + 34)
-    text("Items remaining to be copied: 38", c.x + 14, c.y + 54, cw - 28, 14, theme.dimText)
-    let bw = 70
-    scene.draw(theme.pushButton(width: bw, state: .normal), at: c.maxX - bw - 14 - bw - 12, c.maxY - 34)
-    text("Stop", c.maxX - bw - 14 - bw - 12, c.maxY - 33, bw, 18, theme.buttonTextColor(.normal), center: true)
-    scene.draw(theme.pushButton(width: bw + 6, height: 26, state: .normal, isDefault: true), at: c.maxX - bw - 17, c.maxY - 37)
-    text("Hide", c.maxX - bw - 17, c.maxY - 33, bw + 6, 18, theme.buttonTextColor(.normal), center: true)
+    let c = place(img, l, 450, 214, title: "Copy")
+    text("Copying “Holiday Photos”…", c.x + 12, c.y + 10, cw - 24, 14, theme.text)
+    scene.draw(theme.progressBar(width: cw - 24, value: 0.6), at: c.x + 12, c.y + 32)
+    text("Items remaining: 38", c.x + 12, c.y + 52, cw - 24, 14, theme.text)
+    let rows: [(String, Int, ControlState)] = [("Replace", 1, .normal), ("Keep Both", 0, .normal)]
+    for (i, r) in rows.enumerated() {
+        let rb = theme.radioButton(value: r.1, state: r.2)
+        scene.draw(rb, at: c.x + 12, c.y + 76 + i * 20)
+        text(r.0, c.x + 32, c.y + 76 + i * 20, 90, 14, theme.text)
+    }
+    let cb = theme.checkBox(value: 1)
+    scene.draw(cb, at: c.x + 130, c.y + 76)
+    text("Apply to all", c.x + 150, c.y + 76, 90, 14, theme.text)
+    scene.draw(theme.pushButton(width: 70, state: .normal), at: c.maxX - 170, c.maxY - 30)
+    text("Stop", c.maxX - 170, c.maxY - 29, 70, 18, theme.buttonTextColor(.normal), center: true)
+    scene.draw(theme.pushButton(width: 76, height: 26, state: .normal, isDefault: true), at: c.maxX - 88, c.maxY - 33)
+    text("OK", c.maxX - 88, c.maxY - 29, 76, 18, theme.buttonTextColor(.normal), center: true)
 }
 
-// ---- 4. controls strip
+// ---- a utility (floating) window
 do {
-    let y = 372
-    var x = 24
-    for (s, n) in [(ControlState.normal, "Normal"), (.pressed, "Pressed"), (.disabled, "Disabled")] {
-        scene.draw(theme.pushButton(width: 80, state: s), at: x, y)
-        text(n, x, y + 1, 80, 18, theme.buttonTextColor(s), center: true)
-        x += 90
+    let cw = 120, ch = 60
+    let (img, l) = theme.frame(.utility, contentWidth: cw, contentHeight: ch, active: true, titleWidth: 0)
+    let c = place(img, l, 770, 214, title: "")
+    for (i, v) in [0, 1, 2].enumerated() {
+        scene.draw(theme.checkBox(value: v), at: c.x + 10 + i * 20, c.y + 10)
+        scene.draw(theme.radioButton(value: v), at: c.x + 10 + i * 20, c.y + 34)
     }
-    let pw = 140
+}
+
+// ---- controls in every state
+do {
+    let y = 300
+    var x = 20
+    for (s, n) in [(ControlState.normal, "Normal"), (.pressed, "Pressed"), (.disabled, "Disabled")] {
+        scene.draw(theme.pushButton(width: 76, state: s), at: x, y)
+        text(n, x, y + 1, 76, 18, theme.buttonTextColor(s), center: true)
+        x += 86
+    }
+    let pw = 130
     scene.draw(theme.popupButton(width: pw, state: .normal), at: x, y + 2)
     text("List View", x + 8, y + 2, pw - 30, 15, theme.popupTextColor(.normal))
-    x += pw + 14
-    scene.draw(theme.checkBox(checked: true), at: x, y + 4)
-    text("Show Hidden Files", x + 18, y + 2, 140, 14, .white)
-    scene.draw(theme.radioButton(on: true), at: x, y + 26)
-    text("Open in same window", x + 18, y + 24, 150, 14, .white)
-    // accent swatches: one progress bar per accent
+    // accents: one progress bar each
     let saved = theme.accentIndex
     for i in theme.accents.indices {
         theme.accentIndex = i
-        let col = i % 6, row = i / 6
-        scene.draw(theme.progressBar(width: 110, value: 0.7), at: 24 + col * 128, 478 + row * 22)
+        scene.draw(theme.progressBar(width: 110, value: 0.7), at: 20 + (i % 3) * 122, 340 + (i / 3) * 20)
     }
     theme.accentIndex = saved
 }
 
-// ---- 5. a pop-up menu, chosen item in the accent colour
+// ---- a pop-up menu, chosen item in the accent colour
 do {
     let mc = theme.menuColors
-    let x = 620, y = 372, w = 150
+    let x = 730, y = 330, w = 150
     let items = ["Open", "Get Info", "Duplicate", "-", "Move to Trash"]
     let h = items.reduce(0) { $0 + ($1 == "-" ? 9 : 18) } + 4
-    scene.fill(x + 2, y + 2, w, h, RGB(0x33, 0x33, 0x33))      // shadow
+    scene.fill(x + 2, y + 2, w, h, RGB(0x33, 0x33, 0x33))
     scene.fill(x, y, w, h, RGB.black)
     scene.fill(x + 1, y + 1, w - 2, h - 2, mc.background)
     var iy = y + 2

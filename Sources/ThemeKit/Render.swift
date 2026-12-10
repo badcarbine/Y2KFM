@@ -23,6 +23,8 @@ public struct FrameLayout {
     public var closeBox: IRect?
     public var zoomBox: IRect?
     public var collapseBox: IRect?
+    /// Pixels of drop shadow included at the right and bottom of the picture.
+    public var shadow: Int = 0
 }
 
 extension Theme {
@@ -34,8 +36,8 @@ extension Theme {
             let c = layout.content
             return (c.left, c.top, img.width - c.right, img.height - c.bottom)
         }
-        let bar = classicTitleBarHeight(kind)
-        return (1, bar + 2, 1, 1)
+        let g = PlatinumGeometry(kind)
+        return (g.left, g.top, g.right, g.bottom)
     }
 
     /// Draws a window frame around content of `contentWidth` x `contentHeight`.
@@ -46,152 +48,15 @@ extension Theme {
            let img = active ? (cicn(-14335) ?? cicn(-14336)) : (cicn(-14336) ?? cicn(-14335)) {
             return layoutFrame(img, layout, cw, ch, active: active, titleWidth: titleWidth)
         }
-        return classicFrame(kind, cw, ch, active: active, titleWidth: titleWidth, collapsed: collapsed)
-    }
-
-    // ---- Kaleidoscope 1: built around the pieces
-
-    func classicIDs(_ kind: WindowKind) -> (activeBox: Int, inactiveBox: Int, stripes: Int, grow: Int, inactiveGrow: Int) {
-        switch kind {
-        case .document: return (-14332, -14336, -14331, -14330, -14334)
-        case .dialog: return (-14326, -14328, -14325, -14330, -14334)
-        case .alert: return (-14322, -14324, -14321, -14330, -14334)
-        case .utility: return (-14316, -14320, -14314, -14313, -14317)
-        }
-    }
-
-    func classicTitleBarHeight(_ kind: WindowKind) -> Int {
-        let ids = classicIDs(kind)
-        var h = kind == .utility ? 10 : 16
-        for id in [ids.activeBox, ids.inactiveBox] { if let b = cicn(id) { h = max(h, b.height) } }
-        if let s = cicn(ids.stripes) { h = max(h, s.height) }
-        return min(h + 4, 40)
-    }
-
-    func classicFrame(_ kind: WindowKind, _ cw: Int, _ ch: Int, active: Bool, titleWidth: Int,
-                      collapsed: Bool) -> (Bitmap, FrameLayout) {
-        let ids = classicIDs(kind)
-        let bar = classicTitleBarHeight(kind)
-        let w = cw + 2
-        let h = collapsed ? bar + 2 : ch + bar + 3
-        let tc = titleColors(active: active)
-        var img = Bitmap(width: w, height: h)
-
-        img.fill(0, 0, w, h, tc.frame)                          // outline
-        img.fill(1, 1, w - 2, bar, tc.background)               // title bar
-        img.fill(1, 1, w - 2, 1, tc.light)                      // its bevel
-        img.fill(1, 1, 1, bar, tc.light)
-        img.fill(1, bar, w - 2, 1, tc.dark)
-        img.fill(w - 2, 1, 1, bar, tc.dark)
-        if !collapsed {
-            img.fill(1, bar + 2, cw, ch, content)               // content
-        }
-
-        // racing stripes on an active window
-        let stripes = cicn(ids.stripes) ?? ppat(ids.stripes)
-        if active, let s = stripes {
-            let sh = min(s.height, bar - 4)
-            let sy = 1 + (bar - sh) / 2
-            img.tile(s.height == sh ? s : s.crop(0, 0, s.width, sh), 4, sy, w - 8, sh, anchorX: 4, anchorY: sy)
-        }
-
-        // boxes: close at the left, collapse and zoom at the right
-        let box = cicn(active ? ids.activeBox : ids.inactiveBox)
-        let bs = box?.height ?? 11
-        let by = 1 + (bar - bs) / 2
-        func clearBehind(_ x: Int, _ wd: Int) { img.fill(x - 2, 2, wd + 4, bar - 2, tc.background) }
-        var close: IRect?, zoom: IRect?, collapse: IRect?
-        let closeX = 8
-        clearBehind(closeX, bs)
-        if let b = box {
-            img.draw(b, at: closeX, by)
-            close = IRect(closeX, by, b.width, b.height)
-            if kind == .document {
-                let zx = w - 8 - b.width
-                let cx = zx - 4 - b.width
-                clearBehind(cx, b.width * 2 + 4)
-                let z = makeZoomBox(b, active: active, tc: tc)
-                let c = makeCollapseBox(b, active: active, tc: tc)
-                img.draw(c, at: cx, by)
-                img.draw(z, at: zx, by)
-                zoom = IRect(zx, by, b.width, b.height)
-                collapse = IRect(cx, by, b.width, b.height)
-            }
-        }
-
-        // a clear patch for the title, centred
-        let leftLimit = closeX + bs + 6
-        let rightLimit = (collapse?.x ?? (w - 8)) - 6
-        let avail = max(0, rightLimit - leftLimit)
-        let tw = min(titleWidth + 12, avail)
-        var tx = (w - tw) / 2
-        tx = max(leftLimit, min(tx, rightLimit - tw))
-        if titleWidth > 0 { img.fill(tx, 2, tw, bar - 2, tc.background) }
-
-        if !collapsed {
-            img.fill(1, bar + 1, w - 2, 1, tc.frame)            // line under the title bar
-        }
-
-        let layout = FrameLayout(
-            width: w, height: h,
-            content: IRect(1, bar + 2, cw, collapsed ? 0 : ch),
-            title: IRect(tx, 1, tw, bar),
-            titleColor: tc.text,
-            titleBar: IRect(1, 1, w - 2, bar),
-            closeBox: close, zoomBox: zoom, collapseBox: collapse)
-        return (img, layout)
-    }
-
-    /// Kaleidoscope 1 schemes have one box picture; the zoom box is that box
-    /// with a smaller box drawn inside.
-    func makeZoomBox(_ box: Bitmap, active: Bool, tc: TitleColors) -> Bitmap {
-        var z = blankBox(box)
-        guard active else { return z }
-        let n = box.width
-        let ink = glyphInk(box, tc)
-        z.frameRect(3, 3, n - 6, n - 6, ink)
-        z.frameRect(3, 3, (n - 6) / 2 + 1, (n - 6) / 2 + 1, ink)
-        return z
-    }
-
-    func makeCollapseBox(_ box: Bitmap, active: Bool, tc: TitleColors) -> Bitmap {
-        var c = blankBox(box)
-        guard active else { return c }
-        let n = box.width
-        let ink = glyphInk(box, tc)
-        c.frameRect(3, n / 2 - 2, n - 6, 4, ink)
-        return c
-    }
-
-    /// The box picture with its middle cleared to the box's face colour.
-    func blankBox(_ box: Bitmap) -> Bitmap {
-        var b = box
-        let n = min(box.width, box.height)
-        guard n >= 8 else { return b }
-        // the face: the most common colour two pixels in from the left edge
-        var counts: [UInt32: Int] = [:]
-        for y in 2..<(box.height - 2) { counts[box[2, y], default: 0] += 1 }
-        let face = counts.max { $0.value < $1.value }?.key ?? RGB.white.argb
-        for y in 3..<(box.height - 3) { for x in 3..<(box.width - 3) { b[x, y] = face } }
-        return b
-    }
-
-    func glyphInk(_ box: Bitmap, _ tc: TitleColors) -> RGB {
-        // the darkest colour inside the box draws its glyph
-        var best = tc.frame, lum = 999
-        for y in 3..<max(3, box.height - 3) {
-            for x in 3..<max(3, box.width - 3) {
-                if let c = box.color(x, y), c.luma < lum { lum = c.luma; best = c }
-            }
-        }
-        return best
+        return platinumFrame(kind, cw, ch, active: active, titleWidth: titleWidth, collapsed: collapsed)
     }
 
     // ---- Kaleidoscope 2: the picture of a window, stretched by its layout
 
-    struct Seg { var start: Int, length: Int, kind: Int, target = 0 }   // kind: 0 fixed, 1 tiled, 2 title
+    struct Seg { var start: Int, length: Int, kind: Int, target = 0, main = false }   // kind: 0 fixed, 1 tiled, 2 title
 
-    static func segments(_ list: [(part: Int, end: Int)], size: Int) -> (segs: [Seg], stretches: Bool) {
+    static func segments(_ list: [(part: Int, end: Int)], size: Int,
+                         title: (Int, Int)? = nil) -> (segs: [Seg], stretches: Bool) {
         var segs: [Seg] = []
         var stretches = false
         var start = 0
@@ -199,9 +64,12 @@ extension Theme {
             let end = min(e.end, size)
             guard end > start, segs.count < 60 else { continue }
             var kind = 0
-            if e.part == 5 { kind = 2; stretches = true }
-            else if e.part == 8 || e.part >= 11 { kind = 1; stretches = true }
-            segs.append(Seg(start: start, length: end - start, kind: kind))
+            // the title is the segment under the layout's title rectangle
+            // (part 5 in most schemes, but not all)
+            let isTitle = title.map { start >= $0.0 && end <= $0.1 && end - start > 2 } ?? (e.part == 5)
+            if isTitle && !segs.contains(where: { $0.kind == 2 }) { kind = 2; stretches = true }
+            else if e.part == 8 || e.part >= 11 || e.part == 5 { kind = 1; stretches = true }
+            segs.append(Seg(start: start, length: end - start, kind: kind, main: e.part == 8))
             start = end
         }
         if start < size { segs.append(Seg(start: start, length: size - start, kind: 0)) }
@@ -218,6 +86,11 @@ extension Theme {
     /// Target position -> source position. Returns where the title piece went.
     static func mapSegments(_ segsIn: [Seg], target: Int, titleRoom: Int) -> (map: [Int], titleX: Int, titleW: Int) {
         var segs = segsIn
+        // extra room goes to the main stretching parts (8) when there are any
+        let hasMain = segs.contains { $0.kind == 1 && $0.main }
+        for i in segs.indices where hasMain && segs[i].kind == 1 && !segs[i].main {
+            segs[i].kind = 0
+        }
         let fixed = segs.filter { $0.kind == 0 }.reduce(0) { $0 + $1.length }
         let tiled = segs.filter { $0.kind == 1 }.reduce(0) { $0 + $1.length }
         var room = target - fixed
@@ -268,7 +141,8 @@ extension Theme {
         var (botSegs, botStretch) = Theme.segments(layout.bottomList, size: img.width)
         if !botStretch { botSegs = Theme.segments3(c.left, c.right, size: img.width) }
         let bot = Theme.mapSegments(botSegs, target: ow, titleRoom: 0).map
-        var (topSegs, topStretch) = Theme.segments(layout.topList, size: img.width)
+        var (topSegs, topStretch) = Theme.segments(layout.topList, size: img.width,
+                                                   title: layout.title.map { ($0.left, $0.right) })
         if !topStretch { topSegs = Theme.segments3(c.left, c.right, size: img.width) }
         let top = Theme.mapSegments(topSegs, target: ow, titleRoom: titleWidth + 16)
 

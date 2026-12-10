@@ -7,14 +7,20 @@ menus and icons all come from the selected scheme.
 
 ![Studio Gray, drawn by ThemeKit](docs/studio-gray-preview.png)
 
-*Studio Gray drawn by ThemeKit and scaled to 200%. The text in this picture
-was added afterwards for the preview; the app draws text itself.*
+*Studio Gray, the built-in theme, drawn by ThemeKit at 200%.*
+
+![MacPlaza, a Kaleidoscope 2 scheme, drawn by ThemeKit](docs/macplaza-preview.png)
+
+*MacPlaza, a Kaleidoscope 2 scheme, opened from its `.sit`.*
+
+The text in these pictures was added afterwards in Exo 2 for the preview;
+the app draws text itself.
 
 ## Status
 
 | Part | State |
 |---|---|
-| **ThemeKit**: reading schemes and drawing with them | Working, tested on Linux |
+| **ThemeKit**: reading schemes and drawing with them | Working, tested on Linux. Kaleidoscope 2 schemes draw their windows, buttons, check boxes and radio buttons; their scroll bars, menus and tabs still need work |
 | **The Mac app**: windows, browsing, file operations, Settings | Not started |
 
 ## ThemeKit
@@ -31,16 +37,22 @@ Plain Swift with no AppKit, so it builds and is tested on Linux as well as macOS
   use: colour icons (`cicn`), patterns (`ppat`), colour tables (`clut`) and
   Finder icon families (`ICN#`, `icl4`, `icl8`, `ics#`, `ics4`, `ics8`).
 - **Window frames:**
-  - Kaleidoscope 1 schemes (Studio Gray is one) give the pieces: close box,
-    grow box, racing stripes and title-bar colours. ThemeKit builds document,
-    dialog, alert and utility windows from them, active and inactive.
+  - Kaleidoscope 1 schemes (Studio Gray is one) contain no pictures of
+    windows. Kaleidoscope drew Mac OS 8's Platinum window, coloured from small
+    sample tiles in the scheme, with the scheme's own close, zoom and collapse
+    boxes and racing stripes. ThemeKit does the same, pixel for pixel, for
+    document, dialog, alert and utility windows, active and inactive.
   - Kaleidoscope 2 schemes give a picture of a whole window and a layout
     (`wnd#`) saying which parts stretch. ThemeKit stretches it to any size.
   - Each frame comes with its layout: where the content, title, close box,
     zoom box and collapse box are.
-- **Controls:** push buttons (normal, pressed, disabled and default), scroll
-  bars, progress bars (filled and moving), pop-up buttons, list-view column
-  headers, check boxes, radio buttons, the grow box and menu colours.
+- **Controls:** push buttons (normal, pressed, disabled and default),
+  Platinum scroll bars with both arrows together, progress bars (filled and
+  moving), pop-up buttons, list-view column headers, placards, check boxes,
+  radio buttons, disclosure triangles, the grow box and menu colours. Where a
+  scheme has its own small icons for a control (Studio Gray does for check
+  boxes, radio buttons, scroll arrows, window boxes and disclosure
+  triangles), those are used.
 - **Accent colours:** the scheme's highlight colours. Studio Gray has 18,
   from Lavender to Teal. The accent colours menu highlights, scroll-bar
   thumbs and progress bars.
@@ -91,6 +103,11 @@ every icon kind, and `text.json`, which lists where each piece of text goes.
   progress window, and name clashes a themed Replace / Keep Both / Stop dialog.
 - **Themed dialogs and menus:** the app draws its own Open Theme dialog,
   right-click menus and pop-up menus in the scheme.
+
+## Font
+
+The app's text is set in **Exo 2** (in `Resources/Fonts/`), by the Exo 2
+Project Authors, under the SIL Open Font License 1.1 (`Resources/Fonts/OFL.txt`).
 
 ## Credits
 
