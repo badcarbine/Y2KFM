@@ -20,7 +20,8 @@ All text is in Millennium 12, Y2KFM's own pixel font.
 | Part | State |
 |---|---|
 | **ThemeKit**: reading schemes and drawing with them | Working, tested on Linux. Kaleidoscope 2 schemes draw their windows, buttons, check boxes and radio buttons; their scroll bars, menus and tabs still need work |
-| **The Mac app**: windows, browsing, file operations, Settings | Not started |
+| **The app's windows** (FMUI): browsing, file operations, menus, dialogs, Settings | Working; checked on Linux by `y2kfm-selftest`, which drives the windows and draws them to PNG |
+| **The Mac app** (AppKit): real windows, menu bar, drag and drop | First version; not yet built on a Mac |
 
 ## ThemeKit
 
@@ -63,19 +64,85 @@ Plain Swift with no AppKit, so it builds and is tested on Linux as well as macOS
   one pixel), then scaled up, sharp (nearest neighbour) or smooth.
 - **PNG output** for previews and checks.
 
-## Building
+## Running the app
 
-Needs Swift 5.9 or later. On a Mac, Apple's Command Line Tools are enough
-(`xcode-select --install`); the full Xcode app isn't needed.
+Needs macOS 14 (Sonoma) or later and Apple's Command Line Tools
+(`xcode-select --install`); the full Xcode app isn't needed. In Terminal, in
+this folder:
+
+```bash
+./build-app.sh
+```
+
+```bash
+open build/Y2KFM.app
+```
+
+`build-app.sh` builds a release copy and wraps it as `build/Y2KFM.app`, with
+Studio Gray inside. You can drag the app to Applications. To try a change
+without making the app, `swift run Y2KFM` also works.
+
+![A Y2KFM window in list view](docs/app-list.png)
+
+### Using it
+
+- **Windows:** a new window opens on your home folder (⌘N). Double-click a
+  folder to open it in the same window; ⌘[ and ⌘] go back and forward, and ⌘↑
+  goes to the enclosing folder. Settings can open folders in new windows
+  instead. Double-click a file to open it in its usual app.
+- **Views:** View ▸ as Icons (⌘1) or as List (⌘2). In list view click a
+  column heading to sort, and the triangles open folders in place
+  (Option-click opens everything inside too).
+- **Show Hidden Files** (⇧⌘.) and **Show File Extensions** are in the View
+  menu, and in Settings.
+- **Files:** drag to move (to another disk, or with Option, to copy). Cut,
+  Copy, Paste, Duplicate (⌘D), New Folder (⇧⌘N) and Move to Trash (⌘⌫). Click
+  a selected name, or press Return, to rename it. Undo (⌘Z) reverses the last
+  move, rename, new folder or trash. Files can also be dragged to and from the
+  Finder.
+- **Right-click** for a menu of what you can do with the item or the window.
+- **Settings** (⌘,): pick a theme, open a new one, its accent colour, window
+  size (100–400%) with sharp or smooth pixels, and the options above.
+- **Themes:** Open Theme… takes a Kaleidoscope scheme as `.sit` or
+  `.sit.hqx`. Y2KFM keeps its own copy, in
+  `~/Library/Application Support/Y2KFM/Themes`, so the download can be
+  deleted. Dropping a scheme on the app's icon also adds it.
+
+![Settings](docs/app-settings.png)
+
+![A right-click menu](docs/app-menu.png)
+
+![A name clash while copying](docs/app-conflict.png)
+
+macOS asks for permission the first time Y2KFM opens Desktop, Documents,
+Downloads or a removable disk. Some system folders need Full Disk Access
+(System Settings ▸ Privacy & Security).
+
+## How it's built
+
+| Part | What it does | Builds on |
+|---|---|---|
+| `ThemeKit` | Reads schemes and draws with them | Any system |
+| `FMCore` | Files, sorting, settings, file operations, the theme list | Any system |
+| `FMUI` | Every window, control, menu and dialog, drawn to pictures; it takes mouse and key events from the host | Any system |
+| `Y2KFM` | The Mac app: shows FMUI's pictures in borderless windows, scaled up, and passes on events, the menu bar, drag and drop and the pasteboard | macOS |
+
+Because everything except the last part is plain Swift, the whole app can be
+checked on Linux.
+
+## Checks and previews
 
 ```bash
 swift build
 swift run y2kfm-selftest
 ```
 
-`y2kfm-selftest` checks the theme engine and ends with "All 8 checks passed."
-It's a plain program rather than a `swift test` suite, because test suites
-don't build on a Mac with only the Command Line Tools.
+`y2kfm-selftest` checks the theme engine and the app's windows: browsing,
+list view, file operations (in a temporary folder), dialogs and menus,
+Settings and themes. It ends with "All 13 checks passed." Give it a folder
+name, as in `swift run y2kfm-selftest shots`, to also save pictures of the
+windows it opened. It's a plain program rather than a `swift test` suite,
+because test suites don't build on a Mac with only the Command Line Tools.
 
 The preview tool draws a test scene from any scheme:
 
@@ -90,23 +157,6 @@ swift run y2kfm-preview "Themes/Studio Gray.sit" preview 4 3
 The optional third and fourth arguments are the accent number (0 is the
 first) and the scale. It writes `scene.png`, a scaled copy and `icons.png`
 with every icon kind.
-
-## The Mac app (planned)
-
-- **Themes:** Studio Gray is built in. *Open Theme…* in Settings opens a
-  `.sit` or `.sit.hqx`; the app keeps its own copy and a list of loaded themes
-  to choose from or remove. Switching applies to open windows straight away.
-  Settings also picks the accent colour.
-- **Scaling:** a size slider in Settings, with a Sharp or Smooth choice.
-- **Browsing:** icon view and list view, with sortable columns and disclosure
-  triangles. A folder opens in the same window, with Back, Forward and
-  Enclosing Folder; a setting opens folders in new windows instead.
-- **Show Hidden Files** (⇧⌘.) and **Show File Extensions** in the View menu.
-- **File operations:** move, copy (Option-drag), Cut, Copy, Paste, Duplicate,
-  rename, New Folder and Move to Trash, with Undo. Copies show a themed
-  progress window, and name clashes a themed Replace / Keep Both / Stop dialog.
-- **Themed dialogs and menus:** the app draws its own Open Theme dialog,
-  right-click menus and pop-up menus in the scheme.
 
 ## Font
 

@@ -1,6 +1,6 @@
 // Y2KFM self-test: checks the theme engine without needing any test framework,
 // so it runs the same with Apple's Command Line Tools, full Xcode, or on Linux.
-//   swift run y2kfm-selftest
+//   swift run y2kfm-selftest [folder]    (with a folder: also saves screenshots of the app's windows)
 import Foundation
 import ThemeKit
 
@@ -150,6 +150,11 @@ let all: [(String, () throws -> Void)] = [
     ("testPixelFont", checks.testPixelFont),
     ("testPNGHeader", checks.testPNGHeader),
     ("testBinHexWrapped", checks.testBinHexWrapped),
+    ("app: browsing", AppChecks().testBrowsing),
+    ("app: list view", AppChecks().testListView),
+    ("app: file operations", AppChecks().testFileOperations),
+    ("app: dialogs and menus", AppChecks().testDialogs),
+    ("app: settings and themes", AppChecks().testSettingsAndThemes),
 ]
 for (name, run) in all {
     current = name

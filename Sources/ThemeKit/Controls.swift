@@ -103,6 +103,12 @@ extension Theme {
         return out
     }
 
+    /// A slider's knob: the scroll bar's horizontal thumb, in the accent colour.
+    public func sliderThumb() -> Bitmap? {
+        if let base = accent?.thumbBaseID, let b = cicn(base + 2) { return b }
+        return cicn(-8271)
+    }
+
     /// The thumb's length along a scroll bar (it doesn't change with content).
     public func scrollThumbLength(vertical: Bool) -> Int {
         guard let base = accent?.thumbBaseID, let th = cicn(base + (vertical ? 0 : 2)) else { return 16 }
