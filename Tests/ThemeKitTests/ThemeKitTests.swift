@@ -1,90 +1,90 @@
 import Foundation
-import XCTest
+import Testing
 @testable import ThemeKit
 
-final class ThemeKitTests: XCTestCase {
+struct ThemeKitTests {
     /// The scheme that ships with the app, from the repository's Themes folder.
     func studioGray() throws -> Theme {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("Themes/Studio Gray.sit"))
         let files = try SchemeArchive.schemes(in: [UInt8](data), fileName: "Studio Gray.sit")
-        XCTAssertEqual(files.count, 1)
+        try #require(files.count == 1)
         return try Theme(file: files[0])
     }
 
-    func testUnpacksStudioGray() throws {
+    @Test func testUnpacksStudioGray() throws {
         let t = try studioGray()
-        XCTAssertEqual(t.name, "Studio Gray")
-        XCTAssertFalse(t.isLayoutScheme)
-        XCTAssertEqual(t.accents.count, 18)
-        XCTAssertEqual(t.accent?.name, "Lavender")
+        #expect(t.name == "Studio Gray")
+        #expect(!t.isLayoutScheme)
+        #expect(t.accents.count == 18)
+        #expect(t.accent?.name == "Lavender")
     }
 
-    func testFrameLayout() throws {
+    @Test func testFrameLayout() throws {
         let t = try studioGray()
         let (img, l) = t.frame(.document, contentWidth: 200, contentHeight: 100, active: true, titleWidth: 50)
-        XCTAssertEqual(img.width, l.width)
-        XCTAssertEqual(l.content.w, 200)
-        XCTAssertEqual(l.content.h, 100)
-        XCTAssertNotNil(l.closeBox)
-        XCTAssertNotNil(l.zoomBox)
+        #expect(img.width == l.width)
+        #expect(l.content.w == 200)
+        #expect(l.content.h == 100)
+        #expect(l.closeBox != nil)
+        #expect(l.zoomBox != nil)
         let ins = t.frameInsets()
-        XCTAssertEqual(l.width - l.shadow, 200 + ins.left + ins.right)
-        XCTAssertEqual(l.height - l.shadow, 100 + ins.top + ins.bottom)
+        #expect(l.width - l.shadow == 200 + ins.left + ins.right)
+        #expect(l.height - l.shadow == 100 + ins.top + ins.bottom)
     }
 
-    func testControlsFromSmallIcons() throws {
+    @Test func testControlsFromSmallIcons() throws {
         let t = try studioGray()
         // Studio Gray's check boxes, radio buttons and scroll arrows are its 'ics8' icons
-        XCTAssertNotNil(t.ics(-10233))
-        XCTAssertNotNil(t.ics(-10219))
-        XCTAssertNotNil(t.ics(-10204))
+        #expect(t.ics(-10233) != nil)
+        #expect(t.ics(-10219) != nil)
+        #expect(t.ics(-10204) != nil)
         let bar = t.scrollBar(vertical: true, length: 120, thumb: 0.5)
-        XCTAssertEqual(bar.width, 16)
-        XCTAssertEqual(bar.height, 120)
+        #expect(bar.width == 16)
+        #expect(bar.height == 120)
     }
 
-    func testIcons() throws {
+    @Test func testIcons() throws {
         let t = try studioGray()
-        for k in IconKind.allCases { XCTAssertNotNil(t.icon(k), "\(k)") }
-        XCTAssertEqual(t.icon(.folder, small: true)?.width, 16)
+        for k in IconKind.allCases { #expect(t.icon(k) != nil, "\(k)") }
+        #expect(t.icon(.folder, small: true)?.width == 16)
     }
 
-    func testFileIconKinds() {
+    @Test func testFileIconKinds() {
         let home = "/Users/me"
-        XCTAssertEqual(FileIcon.kind(path: "/Applications/Safari.app", isDirectory: true, isPackage: true, home: home), .application)
-        XCTAssertEqual(FileIcon.kind(path: "/Users/me/Notes.txt", isDirectory: false, home: home), .document)
-        XCTAssertEqual(FileIcon.kind(path: "/Users/me/Library/Preferences", isDirectory: true, home: home), .preferencesFolder)
-        XCTAssertEqual(FileIcon.kind(path: "/", isDirectory: true, isVolume: true, home: home), .hardDisk)
+        #expect(FileIcon.kind(path: "/Applications/Safari.app", isDirectory: true, isPackage: true, home: home) == .application)
+        #expect(FileIcon.kind(path: "/Users/me/Notes.txt", isDirectory: false, home: home) == .document)
+        #expect(FileIcon.kind(path: "/Users/me/Library/Preferences", isDirectory: true, home: home) == .preferencesFolder)
+        #expect(FileIcon.kind(path: "/", isDirectory: true, isVolume: true, home: home) == .hardDisk)
     }
 
-    func testPixelFont() {
+    @Test func testPixelFont() {
         let f = PixelFont.millennium
-        XCTAssertEqual(f.width("I"), 2)
-        XCTAssertEqual(f.width("Il"), 5)
-        XCTAssertGreaterThan(f.width("Macintosh HD"), 60)
-        XCTAssertEqual(f.truncated("Macintosh HD", to: 40).last, "…")
-        XCTAssertLessThanOrEqual(f.width(f.truncated("Macintosh HD", to: 40)), 40)
+        #expect(f.width("I") == 2)
+        #expect(f.width("Il") == 5)
+        #expect(f.width("Macintosh HD") > 60)
+        #expect(f.truncated("Macintosh HD", to: 40).last == "…")
+        #expect(f.width(f.truncated("Macintosh HD", to: 40)) <= 40)
         var img = Bitmap(width: 40, height: 16, fill: 0xFFFF_FFFF)
         f.draw("Hi", into: &img, x: 0, y: 0, color: .black)
-        XCTAssertEqual(img[0, f.capTop], RGB.black.argb)        // top of the H
-        XCTAssertEqual(img[2, f.capTop], 0xFFFF_FFFF)           // between its strokes
+        #expect(img[0, f.capTop] == RGB.black.argb)        // top of the H
+        #expect(img[2, f.capTop] == 0xFFFF_FFFF)           // between its strokes
     }
 
-    func testPNGHeader() {
+    @Test func testPNGHeader() {
         let png = PNG.encode(Bitmap(width: 3, height: 2, fill: 0xFF00_FF00))
-        XCTAssertEqual(Array(png[0..<8]), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        #expect(Array(png[0..<8]) == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
     }
 
-    func testBinHexWrapped() throws {
+    @Test func testBinHexWrapped() throws {
         // A .sit.hqx is the same archive in BinHex text; build one and read it back.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let sit = [UInt8](try Data(contentsOf: root.appendingPathComponent("Themes/Studio Gray.sit")))
         let hqx = BinHexEncoder.encode(name: "Studio Gray.sit", type: "SIT!", creator: "SIT!", data: sit)
         let files = try SchemeArchive.schemes(in: hqx, fileName: "Studio Gray.sit.hqx")
-        XCTAssertEqual(files.count, 1)
+        #expect(files.count == 1)
     }
 }
 
