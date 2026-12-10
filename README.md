@@ -83,8 +83,8 @@ swift run y2kfm-preview "Themes/Studio Gray.sit" preview 4 3
 ```
 
 The optional third and fourth arguments are the accent number (0 is the
-first) and the scale. It writes `scene.png`, a scaled copy, `icons.png` with
-every icon kind, and `text.json`, which lists where each piece of text goes.
+first) and the scale. It writes `scene.png`, a scaled copy and `icons.png`
+with every icon kind.
 
 ## The Mac app (planned)
 
