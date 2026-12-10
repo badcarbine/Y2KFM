@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "ThemeKit", targets: ["ThemeKit"]),
         .executable(name: "y2kfm-preview", targets: ["ThemePreview"]),
+        .executable(name: "y2kfm-selftest", targets: ["SelfTest"]),
     ],
     targets: [
         // Kaleidoscope schemes: unpacking, resources, images and drawing.
@@ -14,9 +15,8 @@ let package = Package(
         .target(name: "ThemeKit"),
         // Renders a scheme's windows and controls to PNG files.
         .executableTarget(name: "ThemePreview", dependencies: ["ThemeKit"]),
-        .testTarget(
-            name: "ThemeKitTests",
-            dependencies: ["ThemeKit"]
-        ),
+        // Checks the engine: swift run y2kfm-selftest. A plain program rather than
+        // a test target, because swift test needs the full Xcode app on a Mac.
+        .executableTarget(name: "SelfTest", dependencies: ["ThemeKit"]),
     ]
 )

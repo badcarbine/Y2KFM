@@ -33,7 +33,7 @@ struct PlatinumColors {
 
 extension Theme {
     /// The scheme's small icon ('ics8'/'ics4'/'ics#'), cut to its mask.
-    func ics(_ id: Int) -> Bitmap? {
+    public func ics(_ id: Int) -> Bitmap? {
         let key = "ics\(id)"
         if let b = images[key] { return b }
         guard let raw = QuickDraw.icon(fork, id: id, small: true) else { return nil }

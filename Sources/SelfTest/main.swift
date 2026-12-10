@@ -1,90 +1,92 @@
+// Y2KFM self-test: checks the theme engine without needing any test framework,
+// so it runs the same with Apple's Command Line Tools, full Xcode, or on Linux.
+//   swift run y2kfm-selftest
 import Foundation
-import Testing
-@testable import ThemeKit
+import ThemeKit
 
-struct ThemeKitTests {
+struct Checks {
     /// The scheme that ships with the app, from the repository's Themes folder.
     func studioGray() throws -> Theme {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("Themes/Studio Gray.sit"))
         let files = try SchemeArchive.schemes(in: [UInt8](data), fileName: "Studio Gray.sit")
-        try #require(files.count == 1)
+        guard files.count == 1 else { throw Failed("expected one scheme, found \(files.count)") }
         return try Theme(file: files[0])
     }
 
-    @Test func testUnpacksStudioGray() throws {
+    func testUnpacksStudioGray() throws {
         let t = try studioGray()
-        #expect(t.name == "Studio Gray")
-        #expect(!t.isLayoutScheme)
-        #expect(t.accents.count == 18)
-        #expect(t.accent?.name == "Lavender")
+        check(t.name == "Studio Gray")
+        check(!t.isLayoutScheme)
+        check(t.accents.count == 18)
+        check(t.accent?.name == "Lavender")
     }
 
-    @Test func testFrameLayout() throws {
+    func testFrameLayout() throws {
         let t = try studioGray()
         let (img, l) = t.frame(.document, contentWidth: 200, contentHeight: 100, active: true, titleWidth: 50)
-        #expect(img.width == l.width)
-        #expect(l.content.w == 200)
-        #expect(l.content.h == 100)
-        #expect(l.closeBox != nil)
-        #expect(l.zoomBox != nil)
+        check(img.width == l.width)
+        check(l.content.w == 200)
+        check(l.content.h == 100)
+        check(l.closeBox != nil)
+        check(l.zoomBox != nil)
         let ins = t.frameInsets()
-        #expect(l.width - l.shadow == 200 + ins.left + ins.right)
-        #expect(l.height - l.shadow == 100 + ins.top + ins.bottom)
+        check(l.width - l.shadow == 200 + ins.left + ins.right)
+        check(l.height - l.shadow == 100 + ins.top + ins.bottom)
     }
 
-    @Test func testControlsFromSmallIcons() throws {
+    func testControlsFromSmallIcons() throws {
         let t = try studioGray()
         // Studio Gray's check boxes, radio buttons and scroll arrows are its 'ics8' icons
-        #expect(t.ics(-10233) != nil)
-        #expect(t.ics(-10219) != nil)
-        #expect(t.ics(-10204) != nil)
+        check(t.ics(-10233) != nil)
+        check(t.ics(-10219) != nil)
+        check(t.ics(-10204) != nil)
         let bar = t.scrollBar(vertical: true, length: 120, thumb: 0.5)
-        #expect(bar.width == 16)
-        #expect(bar.height == 120)
+        check(bar.width == 16)
+        check(bar.height == 120)
     }
 
-    @Test func testIcons() throws {
+    func testIcons() throws {
         let t = try studioGray()
-        for k in IconKind.allCases { #expect(t.icon(k) != nil, "\(k)") }
-        #expect(t.icon(.folder, small: true)?.width == 16)
+        for k in IconKind.allCases { check(t.icon(k) != nil, "\(k)") }
+        check(t.icon(.folder, small: true)?.width == 16)
     }
 
-    @Test func testFileIconKinds() {
+    func testFileIconKinds() {
         let home = "/Users/me"
-        #expect(FileIcon.kind(path: "/Applications/Safari.app", isDirectory: true, isPackage: true, home: home) == .application)
-        #expect(FileIcon.kind(path: "/Users/me/Notes.txt", isDirectory: false, home: home) == .document)
-        #expect(FileIcon.kind(path: "/Users/me/Library/Preferences", isDirectory: true, home: home) == .preferencesFolder)
-        #expect(FileIcon.kind(path: "/", isDirectory: true, isVolume: true, home: home) == .hardDisk)
+        check(FileIcon.kind(path: "/Applications/Safari.app", isDirectory: true, isPackage: true, home: home) == .application)
+        check(FileIcon.kind(path: "/Users/me/Notes.txt", isDirectory: false, home: home) == .document)
+        check(FileIcon.kind(path: "/Users/me/Library/Preferences", isDirectory: true, home: home) == .preferencesFolder)
+        check(FileIcon.kind(path: "/", isDirectory: true, isVolume: true, home: home) == .hardDisk)
     }
 
-    @Test func testPixelFont() {
+    func testPixelFont() {
         let f = PixelFont.millennium
-        #expect(f.width("I") == 2)
-        #expect(f.width("Il") == 5)
-        #expect(f.width("Macintosh HD") > 60)
-        #expect(f.truncated("Macintosh HD", to: 40).last == "…")
-        #expect(f.width(f.truncated("Macintosh HD", to: 40)) <= 40)
+        check(f.width("I") == 2)
+        check(f.width("Il") == 5)
+        check(f.width("Macintosh HD") > 60)
+        check(f.truncated("Macintosh HD", to: 40).last == "…")
+        check(f.width(f.truncated("Macintosh HD", to: 40)) <= 40)
         var img = Bitmap(width: 40, height: 16, fill: 0xFFFF_FFFF)
         f.draw("Hi", into: &img, x: 0, y: 0, color: .black)
-        #expect(img[0, f.capTop] == RGB.black.argb)        // top of the H
-        #expect(img[2, f.capTop] == 0xFFFF_FFFF)           // between its strokes
+        check(img[0, f.capTop] == RGB.black.argb)        // top of the H
+        check(img[2, f.capTop] == 0xFFFF_FFFF)           // between its strokes
     }
 
-    @Test func testPNGHeader() {
+    func testPNGHeader() {
         let png = PNG.encode(Bitmap(width: 3, height: 2, fill: 0xFF00_FF00))
-        #expect(Array(png[0..<8]) == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        check(Array(png[0..<8]) == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
     }
 
-    @Test func testBinHexWrapped() throws {
+    func testBinHexWrapped() throws {
         // A .sit.hqx is the same archive in BinHex text; build one and read it back.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let sit = [UInt8](try Data(contentsOf: root.appendingPathComponent("Themes/Studio Gray.sit")))
         let hqx = BinHexEncoder.encode(name: "Studio Gray.sit", type: "SIT!", creator: "SIT!", data: sit)
         let files = try SchemeArchive.schemes(in: hqx, fileName: "Studio Gray.sit.hqx")
-        #expect(files.count == 1)
+        check(files.count == 1)
     }
 }
 
@@ -129,3 +131,31 @@ enum BinHexEncoder {
         return out
     }
 }
+
+struct Failed: Error, CustomStringConvertible { let description: String; init(_ d: String) { description = d } }
+
+var failures = 0
+var current = ""
+func check(_ ok: Bool, _ note: String = "", line: Int = #line) {
+    if !ok { failures += 1; print("  ✘ \(current): check on line \(line) failed \(note)") }
+}
+
+let checks = Checks()
+let all: [(String, () throws -> Void)] = [
+    ("testUnpacksStudioGray", checks.testUnpacksStudioGray),
+    ("testFrameLayout", checks.testFrameLayout),
+    ("testControlsFromSmallIcons", checks.testControlsFromSmallIcons),
+    ("testIcons", checks.testIcons),
+    ("testFileIconKinds", checks.testFileIconKinds),
+    ("testPixelFont", checks.testPixelFont),
+    ("testPNGHeader", checks.testPNGHeader),
+    ("testBinHexWrapped", checks.testBinHexWrapped),
+]
+for (name, run) in all {
+    current = name
+    let before = failures
+    do { try run() } catch { failures += 1; print("  ✘ \(name): \(error)") }
+    print(failures == before ? "✔ \(name)" : "✘ \(name)")
+}
+print(failures == 0 ? "All \(all.count) checks passed." : "\(failures) check(s) failed.")
+exit(failures == 0 ? 0 : 1)

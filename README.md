@@ -61,16 +61,21 @@ Plain Swift with no AppKit, so it builds and is tested on Linux as well as macOS
   `FileIcon.kind(path:…)` decides which icon a file or folder gets.
 - **Scaling:** drawing is done at the scheme's own size (one scheme pixel is
   one pixel), then scaled up, sharp (nearest neighbour) or smooth.
-- **PNG output** for previews and tests.
+- **PNG output** for previews and checks.
 
 ## Building
 
-Needs Swift 5.9 or later (Xcode 15 on a Mac).
+Needs Swift 5.9 or later. On a Mac, Apple's Command Line Tools are enough
+(`xcode-select --install`); the full Xcode app isn't needed.
 
 ```bash
 swift build
-swift test
+swift run y2kfm-selftest
 ```
+
+`y2kfm-selftest` checks the theme engine and ends with "All 8 checks passed."
+It's a plain program rather than a `swift test` suite, because test suites
+don't build on a Mac with only the Command Line Tools.
 
 The preview tool draws a test scene from any scheme:
 
