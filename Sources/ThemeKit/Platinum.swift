@@ -168,7 +168,28 @@ extension Theme {
 
     /// A window box drawn pressed. which: 0 close, 1 collapse, 2 zoom.
     public func pressedWindowBox(_ which: Int, utility: Bool = false) -> Bitmap? {
-        ics((utility ? -14317 : -14333) + which) ?? ics((utility ? -14320 : -14336) + which)
+        if isLayoutScheme { return layoutPressedBox(which) }
+        return ics((utility ? -14317 : -14333) + which) ?? ics((utility ? -14320 : -14336) + which)
+    }
+}
+
+extension Theme {
+    /// Kaleidoscope 2 keeps the pressed boxes in one strip ('Pressed Widgets', cicn -14330):
+    /// close, zoom and collapse side by side, each as wide as its box, top-aligned.
+    /// `which`: 0 close, 1 collapse, 2 zoom.
+    func layoutPressedBox(_ which: Int) -> Bitmap? {
+        guard let strip = cicn(-14330), let l = layouts[-14336] else { return nil }
+        func w(_ r: WindowLayout.Rect?) -> Int { r.map { $0.right - $0.left } ?? 0 }
+        func h(_ r: WindowLayout.Rect?) -> Int { r.map { $0.bottom - $0.top } ?? 0 }
+        let cw = w(l.closeBox), kw = w(l.collapseBox)
+        let x: Int, width: Int, height: Int
+        switch which {
+        case 0: (x, width, height) = (0, cw, h(l.closeBox))
+        case 1: (x, width, height) = (strip.width - kw, kw, h(l.collapseBox))
+        default: (x, width, height) = (cw, strip.width - cw - kw, h(l.zoomBox))
+        }
+        guard width > 0, height > 0, x >= 0, x + width <= strip.width else { return nil }
+        return strip.crop(x, 0, width, min(height, strip.height))
     }
 }
 

@@ -55,6 +55,14 @@ final class AppHost: DeskHost {
         MainActor.assumeIsolated { self.window(panel)?.makeKeyAndOrderFront(nil) }
     }
 
+    func minimize(_ panel: Panel) -> Bool {
+        MainActor.assumeIsolated {
+            guard let w = self.window(panel), !panel.isMenu else { return false }
+            w.miniaturize(nil)
+            return true
+        }
+    }
+
     func dragWindow(_ panel: Panel) {
         MainActor.assumeIsolated {
             guard let w = self.window(panel), let e = NSApp.currentEvent else { return }
@@ -146,7 +154,7 @@ final class AppHost: DeskHost {
 
         let w = PanelWindow(contentRect: NSRect(x: topLeft.x, y: topLeft.y - size.height,
                                                 width: size.width, height: size.height),
-                            styleMask: [.borderless], backing: .buffered, defer: false)
+                            styleMask: [.borderless, .miniaturizable], backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
         w.isOpaque = false
         w.backgroundColor = .clear
@@ -332,6 +340,27 @@ final class PanelView: NSView, NSWindowDelegate, NSDraggingSource {
         guard let p = panel else { return }
         let (x, y) = point(e)
         p.mouseDragged(x: x, y: y, mods: EventMap.mods(e.modifierFlags))
+        updatePointer(p, x, y)
+    }
+
+    override func mouseMoved(with e: NSEvent) {
+        guard let p = panel else { return }
+        let (x, y) = point(e)
+        updatePointer(p, x, y)
+    }
+
+    func updatePointer(_ p: Panel, _ x: Int, _ y: Int) {
+        switch p.pointer(x: x, y: y) {
+        case .resizeColumn: NSCursor.resizeLeftRight.set()
+        case .arrow: NSCursor.arrow.set()
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for t in trackingAreas { removeTrackingArea(t) }
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
     }
 
     override func mouseUp(with e: NSEvent) {

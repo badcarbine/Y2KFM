@@ -18,6 +18,8 @@ public protocol DeskHost: AnyObject {
     /// The panel's size changed. Keep its top-left corner where it is.
     func resize(_ panel: Panel)
     func bringToFront(_ panel: Panel)
+    /// Minimize the window to the Dock. False if the host can't.
+    func minimize(_ panel: Panel) -> Bool
     /// Called from a mouse-down in the title bar: move the window with the mouse.
     func dragWindow(_ panel: Panel)
     /// Called from a mouse-dragged: start dragging files, so they can be dropped
@@ -37,6 +39,9 @@ public protocol DeskHost: AnyObject {
     /// The screen's size in scheme pixels.
     var screenSize: (w: Int, h: Int) { get }
 }
+
+/// The mouse pointer a panel wants over a point.
+public enum PointerShape { case arrow, resizeColumn }
 
 public struct Mods: OptionSet {
     public let rawValue: Int
@@ -62,7 +67,7 @@ public struct KeyEvent {
 /// Commands from the menu bar.
 public enum Command: String, CaseIterable {
     case newWindow, newFolder, open, openInNewWindow, closeWindow, duplicate, rename, moveToTrash
-    case undo, cut, copy, paste, selectAll
+    case undo, cut, copy, paste, selectAll, minimize
     case asIcons, asList, sortByName, sortByDate, sortBySize, sortByKind
     case showHidden, showExtensions
     case back, forward, enclosing, goHome, goComputer, goApplications, goDesktop, goDocuments, goDownloads

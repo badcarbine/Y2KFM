@@ -46,6 +46,93 @@ extension Theme {
 
     // MARK: scroll bar
 
+    /// Where a scroll bar's parts are, along its length: the back and forward
+    /// arrows, and the stretch the thumb travels. Platinum schemes put both
+    /// arrows together at the end; Kaleidoscope 2 schemes put one at each end.
+    public struct ScrollBarGeometry {
+        public var back: Range<Int>
+        public var forward: Range<Int>
+        public var travel: Range<Int>
+        public var thumbLength: Int
+        public func thumbStart(_ fraction: Double) -> Int {
+            let room = max(0, travel.count - thumbLength)
+            return travel.lowerBound + Int((Double(room) * min(1, max(0, fraction))).rounded())
+        }
+    }
+
+    public func scrollBarGeometry(vertical v: Bool, length: Int) -> ScrollBarGeometry {
+        if let cap = layoutScrollCap(v) {
+            let c = min(cap, length / 3)
+            return ScrollBarGeometry(back: 0..<c, forward: (length - c)..<length,
+                                     travel: c..<max(c, length - c), thumbLength: scrollThumbLength(vertical: v))
+        }
+        let a = length - 31
+        return ScrollBarGeometry(back: a..<(a + 15), forward: (a + 15)..<length,
+                                 travel: 0..<max(0, a + 1), thumbLength: scrollThumbLength(vertical: v))
+    }
+
+    /// Kaleidoscope 2: the length of the arrow at each end of the track picture, or nil
+    /// for schemes drawn the Platinum way.
+    func layoutScrollCap(_ v: Bool) -> Int? {
+        guard isLayoutScheme, let track = cicn(v ? -8278 : -8286) else { return nil }
+        let len = v ? track.height : track.width
+        return len >= 33 ? 16 : max(1, len / 3)
+    }
+
+    /// Kaleidoscope 2 scroll bar: the track picture (arrows built in at both ends) with its
+    /// middle repeated, the scheme's pattern behind any see-through middle, and the thumb.
+    func layoutScrollBar(vertical v: Bool, length: Int, thumb: Double?, active: Bool, pressedPart: Int) -> Bitmap? {
+        guard let cap = layoutScrollCap(v) else { return nil }
+        let t = 16
+        let scrollable = thumb != nil
+        let id: Int = !active ? (v ? -8280 : -8288) : scrollable ? (v ? -8278 : -8286) : (v ? -8279 : -8287)
+        guard let pic = cicn(id) ?? cicn(v ? -8278 : -8286) else { return nil }
+        var out = v ? Bitmap(width: t, height: length) : Bitmap(width: length, height: t)
+        let g = scrollBarGeometry(vertical: v, length: length)
+        let picLen = v ? pic.height : pic.width
+        // a picture too small to hold arrows (an inactive square) just stretches
+        if picLen < 3 * min(cap, picLen) || picLen <= 16 {
+            out.draw(pic.stretched(out.width, out.height, corner: 3, solid: true), at: 0, 0)
+            return out
+        }
+        let c = g.back.count
+        // the pattern behind the middle, where the scheme has one
+        if let pat = ppat(id) ?? ppat(v ? -8278 : -8286) {
+            for y in Swift.stride(from: 0, to: out.height, by: pat.height) {
+                for x in Swift.stride(from: 0, to: out.width, by: pat.width) { out.draw(pat, at: x, y) }
+            }
+        }
+        func copy(from src: Bitmap, _ s: Int, to d: Int) {
+            for k in 0..<t {
+                let p = v ? src[min(k, src.width - 1), s] : src[s, min(k, src.height - 1)]
+                if p >> 24 != 0 { if v { out[k, d] = p } else { out[d, k] = p } }
+            }
+        }
+        let midStart = cap, midLen = max(1, picLen - 2 * cap)
+        for d in 0..<length {
+            let s: Int
+            if d < c { s = d }
+            else if d >= length - c { s = picLen - (length - d) }
+            else { s = midStart + (d - c) % midLen }
+            copy(from: pic, s, to: d)
+        }
+        // a pressed arrow: that end from the pressed picture
+        if active && scrollable && (pressedPart == 1 || pressedPart == 2), let pr = cicn(v ? -8277 : -8285) {
+            let pl = v ? pr.height : pr.width
+            for d in (pressedPart == 1 ? g.back : g.forward) {
+                copy(from: pr, pressedPart == 1 ? d : pl - (length - d), to: d)
+            }
+        }
+        if let f = thumb, active {
+            let pressed = pressedPart == 3
+            if let th = cicn(v ? (pressed ? -10207 : -10208) : (pressed ? -10205 : -10206)) ?? cicn(v ? -8272 : -8271) {
+                let pos = g.thumbStart(f)
+                out.draw(th, at: v ? 0 : pos, v ? pos : 0)
+            }
+        }
+        return out
+    }
+
     /// A Platinum scroll bar, 16 pixels thick and `length` long, its border
     /// lines included (place it so they overlap the window's). Both arrows sit
     /// together at the end, as in Mac OS 8. `thumb` is 0...1, or nil when
@@ -53,6 +140,9 @@ extension Theme {
     /// arrow, 3 thumb.
     public func scrollBar(vertical v: Bool, length: Int, thumb: Double?,
                           active: Bool = true, pressedPart: Int = 0) -> Bitmap {
+        if let k2 = layoutScrollBar(vertical: v, length: length, thumb: thumb, active: active, pressedPart: pressedPart) {
+            return k2
+        }
         let t = 16
         var out = v ? Bitmap(width: t, height: length) : Bitmap(width: length, height: t)
         func put(_ img: Bitmap, _ pos: Int) { out.draw(img, at: v ? 0 : pos, v ? pos : 0) }
@@ -111,6 +201,9 @@ extension Theme {
 
     /// The thumb's length along a scroll bar (it doesn't change with content).
     public func scrollThumbLength(vertical: Bool) -> Int {
+        if isLayoutScheme, let th = cicn(vertical ? -10208 : -10206) ?? cicn(vertical ? -8272 : -8271) {
+            return vertical ? th.height : th.width
+        }
         guard let base = accent?.thumbBaseID, let th = cicn(base + (vertical ? 0 : 2)) else { return 16 }
         return vertical ? th.height : th.width
     }

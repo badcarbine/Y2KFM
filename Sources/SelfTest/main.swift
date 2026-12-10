@@ -140,6 +140,34 @@ func check(_ ok: Bool, _ note: String = "", line: Int = #line) {
     if !ok { failures += 1; print("  ✘ \(current): check on line \(line) failed \(note)") }
 }
 
+extension Checks {
+    /// Every theme's close, zoom and collapse boxes are found and have a pressed picture
+    /// that differs from the normal one. Studio Gray always; more themes from
+    /// Y2KFM_THEMES (paths separated by ":").
+    func testWindowBoxes() throws {
+        var themes = [try studioGray()]
+        for path in (ProcessInfo.processInfo.environment["Y2KFM_THEMES"] ?? "").split(separator: ":") {
+            let data = try Data(contentsOf: URL(fileURLWithPath: String(path)))
+            let files = try SchemeArchive.schemes(in: [UInt8](data), fileName: (String(path) as NSString).lastPathComponent)
+            themes.append(try Theme(file: files[0]))
+        }
+        for t in themes {
+            let (img, l) = t.frame(.document, contentWidth: 300, contentHeight: 120, active: true, titleWidth: 60)
+            let boxes = [l.closeBox, l.collapseBox, l.zoomBox]
+            for (which, box) in boxes.enumerated() {
+                guard let r = box else { check(false, "\(t.name): box \(which) missing"); continue }
+                guard let p = t.pressedWindowBox(which) else { check(false, "\(t.name): no pressed box \(which)"); continue }
+                let normal = img.crop(r.x, r.y, p.width, p.height)
+                check(normal.pixels != p.pixels, "\(t.name): pressed box \(which) looks the same")
+            }
+            let (rolled, rl) = t.frame(.document, contentWidth: 300, contentHeight: 120, active: true, titleWidth: 60, collapsed: true)
+            check(rolled.height < img.height && rl.closeBox != nil, "\(t.name): rolled-up window")
+            print("    \(t.name): boxes and pressed pictures OK")
+        }
+    }
+}
+
+setvbuf(stdout, nil, _IOLBF, 0)
 let checks = Checks()
 let all: [(String, () throws -> Void)] = [
     ("testUnpacksStudioGray", checks.testUnpacksStudioGray),
@@ -150,6 +178,7 @@ let all: [(String, () throws -> Void)] = [
     ("testPixelFont", checks.testPixelFont),
     ("testPNGHeader", checks.testPNGHeader),
     ("testBinHexWrapped", checks.testBinHexWrapped),
+    ("testWindowBoxes", checks.testWindowBoxes),
     ("app: browsing", AppChecks().testBrowsing),
     ("app: list view", AppChecks().testListView),
     ("app: file operations", AppChecks().testFileOperations),

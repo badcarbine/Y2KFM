@@ -44,6 +44,8 @@ final class TestHost: DeskHost {
     func bringToFront(_ panel: Panel) {
         order.removeAll { $0 === panel }; order.append(panel); panel.setActive(true)
     }
+    var minimized: [Panel] = []
+    func minimize(_ panel: Panel) -> Bool { minimized.append(panel); return true }
     func dragWindow(_ panel: Panel) {}
     func beginFileDrag(_ urls: [URL], from panel: Panel, image: Bitmap, x: Int, y: Int) { dragged = urls }
     func openInDefaultApp(_ url: URL) { opened.append(url) }
@@ -143,6 +145,40 @@ struct AppChecks {
         f.desk.perform(.back)
         check(b.folder.lastPathComponent == "Documents")
         check(b.selection.isEmpty)
+        // the toolbar: Forward, then Up; a pressed button looks pressed
+        func toolCenter(_ i: Int) -> (Int, Int) { let r = b.toolRect(i); return b.fromContent(r.x + r.w / 2, r.y + r.h / 2) }
+        let (fx, fy) = toolCenter(1)
+        let before = b.render()
+        b.mouseDown(x: fx, y: fy, clicks: 1, mods: [])
+        check(b.render().pixels != before.pixels, "Forward button changes when pressed")
+        b.mouseUp(x: fx, y: fy, mods: [])
+        check(b.folder.lastPathComponent == "Holiday Photos", "toolbar Forward")
+        let (ux, uy) = toolCenter(2)
+        f.host.click(b, ux, uy)
+        check(b.folder.lastPathComponent == "Documents", "toolbar Up")
+        let (bx, by) = toolCenter(0)
+        f.host.click(b, bx, by)
+        check(b.folder.lastPathComponent == "Holiday Photos", "toolbar Back")
+        f.host.click(b, ux, uy)
+        // the title bar boxes: each changes when pressed; collapse minimizes, close closes
+        let l = b.frameLayout()
+        for box in [l.closeBox, l.zoomBox, l.collapseBox] {
+            guard let r = box else { check(false, "box missing"); continue }
+            let img0 = b.render()
+            b.mouseDown(x: r.x + r.w / 2, y: r.y + r.h / 2, clicks: 1, mods: [])
+            check(b.render().pixels != img0.pixels, "box changes when pressed")
+            b.mouseDragged(x: r.x + r.w + 40, y: r.y + 60, mods: [])     // slide off: nothing happens
+            b.mouseUp(x: r.x + r.w + 40, y: r.y + 60, mods: [])
+        }
+        check(f.desk.browsers.contains { $0 === b }, "sliding off a box does nothing")
+        if let r = l.collapseBox { f.host.click(b, r.x + r.w / 2, r.y + r.h / 2) }
+        check(f.host.minimized.last === b, "collapse box minimizes")
+        f.desk.update { $0.collapseRollsUp = true }
+        if let r = l.collapseBox { f.host.click(b, r.x + r.w / 2, r.y + r.h / 2) }
+        check(b.collapsed, "collapse box rolls up when Settings says so")
+        if let r = b.frameLayout().collapseBox { f.host.click(b, r.x + r.w / 2, r.y + r.h / 2) }
+        check(!b.collapsed)
+        f.desk.update { $0.collapseRollsUp = false }
         // double-click a file: opens in its app
         let (nx, ny) = iconCenter(b, "Notes.txt")
         f.host.click(b, nx, ny, clicks: 2)
@@ -167,19 +203,36 @@ struct AppChecks {
         check(b.mode == .list)
         // the disclosure triangle opens a folder in place
         let row = b.visible.firstIndex { $0.name == "Holiday Photos" }!
-        let (wx, wy) = b.fromContent(8, 21 + 17 + 2 + row * 19 + 9)
+        let (wx, wy) = b.fromContent(8, 27 + 21 + 17 + 2 + row * 19 + 9)
         f.host.click(b, wx, wy)
         check(b.visible.count == 8, "\(b.visible.count)")
         // sort by size from the header
-        let (hx, hy) = b.fromContent(b.nameWidth + 170 + 20, 21 + 8)
+        let (hx, hy) = b.fromContent(b.nameWidth + 170 + 20, 27 + 21 + 8)
         f.host.click(b, hx, hy)
         check(b.sortKey == .size)
         check(b.items.first?.name == "Report 1999.pdf", "\(b.items.first?.name ?? "")")
-        f.host.click(b, b.fromContent(b.nameWidth + 20, 29).0, b.fromContent(0, 29).1)   // back to date
+        f.host.click(b, b.fromContent(b.nameWidth + 20, 27 + 21 + 8).0, b.fromContent(0, 27 + 21 + 8).1)   // back to date
         f.desk.perform(.sortByName)
         let photos = b.visible.firstIndex { $0.name == "Beach.jpg" }!
-        let (px, py) = b.fromContent(60 + 16, 21 + 17 + 2 + photos * 19 + 9)
+        let (px, py) = b.fromContent(60 + 16, 27 + 21 + 17 + 2 + photos * 19 + 9)
         f.host.click(b, px, py)
+        // drag the Name column's border to widen it; the sort doesn't change
+        let w0 = b.nameWidth, asc = b.sortAscending
+        let (bx, by) = b.fromContent(w0, 27 + 21 + 8)
+        check(b.pointer(x: bx, y: by) == .resizeColumn, "resize pointer on the border")
+        b.mouseDown(x: bx, y: by, clicks: 1, mods: [])
+        b.mouseDragged(x: bx + 60, y: by, mods: [])
+        b.mouseUp(x: bx + 60, y: by, mods: [])
+        check(b.nameWidth == w0 + 60, "name column \(b.nameWidth)")
+        check(f.desk.settings.columnWidths["name"] == w0 + 60)
+        check(b.sortKey == .name && b.sortAscending == asc, "resizing doesn't sort")
+        // double-click the Date column's border: it fits its longest entry
+        let (kx, ky) = b.fromContent(b.nameWidth + 170, 27 + 21 + 8)
+        b.mouseDown(x: kx, y: ky, clicks: 2, mods: [])
+        b.mouseUp(x: kx, y: ky, mods: [])
+        check(f.desk.settings.columnWidths["date"].map { $0 < 170 } ?? false, "Date fitted: \(f.desk.settings.columnWidths)")
+        // a narrow date column shows the date without the time
+        f.desk.update { $0.columnWidths["date"] = 100 }
         shot(f.host, f.desk, "app-list")
     }
 
@@ -259,7 +312,7 @@ struct AppChecks {
         f.desk.perform(.asList)
         // a contextual menu on a file
         let i = b.visible.firstIndex { $0.name == "Notes.txt" }!
-        let (x, y) = b.fromContent(60, 21 + 17 + 2 + i * 19 + 9)
+        let (x, y) = b.fromContent(60, 27 + 21 + 17 + 2 + i * 19 + 9)
         b.mouseDown(x: x, y: y, clicks: 1, mods: [], right: true)
         check(f.desk.menu != nil)
         if let m = f.desk.menu {
@@ -327,7 +380,7 @@ struct AppChecks {
     func iconCenter(_ b: BrowserPanel, _ name: String) -> (Int, Int) {
         let i = b.items.firstIndex { $0.name == name }!
         let cols = max(1, (b.contentW - 15 - 8) / 80)
-        return b.fromContent(4 + (i % cols) * 80 + 40, 21 + 6 + (i / cols) * 66 + 18)
+        return b.fromContent(4 + (i % cols) * 80 + 40, 27 + 21 + 6 + (i / cols) * 66 + 18)
     }
 
     /// Runs the main queue until `done` or two seconds pass.

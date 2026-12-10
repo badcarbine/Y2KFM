@@ -13,6 +13,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Y2KFM"
 cp "Themes/Studio Gray.sit" "$APP/Contents/Resources/Studio Gray.sit"
+cp "Resources/Y2KFM.icns" "$APP/Contents/Resources/Y2KFM.icns"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -23,9 +24,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleDisplayName</key><string>Y2KFM</string>
     <key>CFBundleIdentifier</key><string>org.y2kfm.Y2KFM</string>
     <key>CFBundleExecutable</key><string>Y2KFM</string>
+    <key>CFBundleIconFile</key><string>Y2KFM</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>0.2</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>

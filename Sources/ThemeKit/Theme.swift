@@ -58,6 +58,10 @@ public final class Theme {
            layout.fits(active.width, active.height) {
             layoutScheme = true
             layouts[-14336] = layout
+            if let res = fork["wnd#", -14332], let rolled = WindowLayout(res.data),
+               let pic = Theme.cicn(fork, -14331) ?? Theme.cicn(fork, -14332), rolled.fits(pic.width, pic.height) {
+                layouts[-14332] = rolled
+            }
         }
         isLayoutScheme = layoutScheme
         findAccents()
@@ -82,7 +86,7 @@ public final class Theme {
         fork["cicn", id].flatMap { QuickDraw.cicn($0.data) }
     }
 
-    func cicn(_ id: Int) -> Bitmap? {
+    public func cicn(_ id: Int) -> Bitmap? {
         let key = "cicn\(id)"
         if let b = images[key] { return b }
         guard let b = Theme.cicn(fork, id) else { return nil }
@@ -90,7 +94,7 @@ public final class Theme {
         return b
     }
 
-    func ppat(_ id: Int) -> Bitmap? {
+    public func ppat(_ id: Int) -> Bitmap? {
         let key = "ppat\(id)"
         if let b = images[key] { return b }
         guard let b = fork["ppat", id].flatMap({ QuickDraw.ppat($0.data) }) else { return nil }
@@ -202,6 +206,8 @@ struct WindowLayout {
     struct Rect { var top: Int, left: Int, bottom: Int, right: Int }
     var content = Rect(top: 0, left: 0, bottom: 0, right: 0)
     var title: Rect?
+    /// The close, zoom and collapse boxes (parts 1, 2 and 3), where the scheme has them.
+    var closeBox: Rect?, zoomBox: Rect?, collapseBox: Rect?
     var topList: [(part: Int, end: Int)] = []
     var bottomList: [(part: Int, end: Int)] = []
     var leftList: [(part: Int, end: Int)] = []
@@ -218,6 +224,10 @@ struct WindowLayout {
             let r = Rect(top: b.s16(p + 2), left: b.s16(p + 4), bottom: b.s16(p + 6), right: b.s16(p + 8))
             if part == 0 { content = r; haveContent = true }
             if part == 4 { title = r }
+            let real = r.bottom > r.top && r.right > r.left
+            if part == 1 && real { closeBox = r }
+            if part == 2 && real { zoomBox = r }
+            if part == 3 && real { collapseBox = r }
             p += 10
         }
         guard haveContent else { return nil }

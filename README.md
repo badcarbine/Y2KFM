@@ -1,5 +1,7 @@
 # Y2KFM
 
+<img src="docs/icon-256.png" width="128" alt="The Y2KFM icon: an hourglass of colour-wheel sand">
+
 A file manager for macOS whose windows are drawn by a **Kaleidoscope** scheme,
 the theming add-on for Mac OS 8 and 9. It runs on the normal macOS desktop
 (the menu bar stays macOS's), but its own windows, buttons, scroll bars,
@@ -19,7 +21,7 @@ All text is in Millennium 12, Y2KFM's own pixel font.
 
 | Part | State |
 |---|---|
-| **ThemeKit**: reading schemes and drawing with them | Working, tested on Linux. Kaleidoscope 2 schemes draw their windows, buttons, check boxes and radio buttons; their scroll bars, menus and tabs still need work |
+| **ThemeKit**: reading schemes and drawing with them | Working, tested on Linux. Kaleidoscope 2 schemes draw their windows (with pressed and rolled-up pictures), scroll bars, buttons, check boxes and radio buttons; their menus and tabs still need work |
 | **The app's windows** (FMUI): browsing, file operations, menus, dialogs, Settings | Working; checked on Linux by `y2kfm-selftest`, which drives the windows and draws them to PNG |
 | **The Mac app** (AppKit): real windows, menu bar, drag and drop | First version; not yet built on a Mac |
 
@@ -87,12 +89,21 @@ without making the app, `swift run Y2KFM` also works.
 ### Using it
 
 - **Windows:** a new window opens on your home folder (⌘N). Double-click a
-  folder to open it in the same window; ⌘[ and ⌘] go back and forward, and ⌘↑
-  goes to the enclosing folder. Settings can open folders in new windows
-  instead. Double-click a file to open it in its usual app.
+  folder to open it in the same window. The toolbar under the title bar has
+  Back, Forward and Up buttons (also ⌘[, ⌘] and ⌘↑) and shows where the folder
+  is. Settings can open folders in new windows instead. Double-click a file to
+  open it in its usual app.
+- **Title bar boxes:** the close box closes the window, the zoom box fits it to
+  its contents and the collapse box minimizes it to the Dock (⌘M). In Settings
+  the collapse box can instead roll the window up into its title bar, as in
+  Mac OS 8; double-clicking the title bar always does that. Each box shows the
+  scheme's own pressed picture while you hold it. Kaleidoscope schemes have no
+  hover pictures, so the boxes don't change when the pointer is only over them.
 - **Views:** View ▸ as Icons (⌘1) or as List (⌘2). In list view click a
   column heading to sort, and the triangles open folders in place
-  (Option-click opens everything inside too).
+  (Option-click opens everything inside too). Drag the border between two
+  column headings to resize a column, or double-click it to fit the column to
+  its longest entry; widths are remembered. A narrow Date column drops the time.
 - **Show Hidden Files** (⇧⌘.) and **Show File Extensions** are in the View
   menu, and in Settings.
 - **Files:** drag to move (to another disk, or with Option, to copy). Cut,
@@ -102,7 +113,8 @@ without making the app, `swift run Y2KFM` also works.
   Finder.
 - **Right-click** for a menu of what you can do with the item or the window.
 - **Settings** (⌘,): pick a theme, open a new one, its accent colour, window
-  size (100–400%) with sharp or smooth pixels, and the options above.
+  size (100–400%, 125% to start) with sharp or smooth pixels, and the options
+  above.
 - **Themes:** Open Theme… takes a Kaleidoscope scheme as `.sit` or
   `.sit.hqx`. Y2KFM keeps its own copy, in
   `~/Library/Application Support/Y2KFM/Themes`, so the download can be
@@ -130,6 +142,16 @@ Downloads or a removable disk. Some system folders need Full Disk Access
 Because everything except the last part is plain Swift, the whole app can be
 checked on Linux.
 
+## The icon
+
+`tools/render_icon.py` renders the icon with a small ray tracer (numpy and
+Pillow) and writes `icon_1024.png` and `Y2KFM.icns`; `Resources/Y2KFM.icns`
+is its output.
+
+```bash
+python3 tools/render_icon.py out
+```
+
 ## Checks and previews
 
 ```bash
@@ -139,7 +161,8 @@ swift run y2kfm-selftest
 
 `y2kfm-selftest` checks the theme engine and the app's windows: browsing,
 list view, file operations (in a temporary folder), dialogs and menus,
-Settings and themes. It ends with "All 13 checks passed." Give it a folder
+Settings and themes. It ends with "All 14 checks passed." To also check the
+window boxes of other schemes, list them in `Y2KFM_THEMES`, separated by `:`. Give it a folder
 name, as in `swift run y2kfm-selftest shots`, to also save pictures of the
 windows it opened. It's a plain program rather than a `swift test` suite,
 because test suites don't build on a Mac with only the Command Line Tools.

@@ -44,9 +44,14 @@ extension Theme {
     /// `titleWidth` is the width of the title text in pixels.
     public func frame(_ kind: WindowKind = .document, contentWidth cw: Int, contentHeight ch: Int,
                       active: Bool, titleWidth: Int, collapsed: Bool = false) -> (Bitmap, FrameLayout) {
+        // a rolled-up window has its own picture and layout, where the scheme has them
+        if isLayoutScheme, collapsed, let layout = layouts[-14332],
+           let img = active ? (cicn(-14331) ?? cicn(-14332)) : (cicn(-14332) ?? cicn(-14331)) {
+            return layoutFrame(img, layout, cw, 0, active: active, titleWidth: titleWidth)
+        }
         if isLayoutScheme, let layout = layouts[-14336],
            let img = active ? (cicn(-14335) ?? cicn(-14336)) : (cicn(-14336) ?? cicn(-14335)) {
-            return layoutFrame(img, layout, cw, ch, active: active, titleWidth: titleWidth)
+            return layoutFrame(img, layout, cw, collapsed ? 0 : ch, active: active, titleWidth: titleWidth)
         }
         return platinumFrame(kind, cw, ch, active: active, titleWidth: titleWidth, collapsed: collapsed)
     }
@@ -172,10 +177,23 @@ extension Theme {
         }
         let bg = out.color(title.x + title.w / 2, title.y + title.h / 2) ?? content
         let tcol = bg.luma < 128 ? RGB.white : RGB.black
+        // the boxes, moved to where the stretching put them; inactive windows have none
+        func place(_ r: WindowLayout.Rect?) -> IRect? {
+            guard active, let r = r, r.top < c.top else { return nil }
+            func find(_ map: [Int], _ a: Int, _ len: Int) -> Int? {
+                guard len > 0, map.count >= len else { return nil }
+                for t in 0...(map.count - len) where map[t] == a && map[t + len - 1] == a + len - 1 { return t }
+                return nil
+            }
+            guard let x = find(top.map, r.left, r.right - r.left),
+                  let y = find(rows, r.top, r.bottom - r.top) else { return nil }
+            return IRect(x, y, r.right - r.left, r.bottom - r.top)
+        }
         let layoutOut = FrameLayout(
             width: ow, height: oh, content: contentRect, title: title,
             titleColor: active ? tcol : tcol.mix(bg, 110),
-            titleBar: IRect(0, 0, ow, c.top), closeBox: nil, zoomBox: nil, collapseBox: nil)
+            titleBar: IRect(0, 0, ow, c.top), closeBox: place(layout.closeBox),
+            zoomBox: place(layout.zoomBox), collapseBox: place(layout.collapseBox))
         return (out, layoutOut)
     }
 }

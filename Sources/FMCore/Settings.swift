@@ -8,7 +8,7 @@ public enum ViewMode: String, Codable {
 public struct Settings: Codable, Equatable {
     public var themeID = ThemeLibrary.builtInID
     public var accents: [String: Int] = [:]      // accent per theme id
-    public var scale = 2.0                       // window size, 1.0 = one scheme pixel per point
+    public var scale = 1.25                      // window size, 1.0 = one scheme pixel per point
     public var smooth = false                    // smooth scaling instead of sharp pixels
     public var openFoldersInNewWindows = false
     public var showHidden = false
@@ -16,6 +16,14 @@ public struct Settings: Codable, Equatable {
     public var defaultView = ViewMode.icons
     public var sortKey = SortKey.name
     public var sortAscending = true
+    /// The collapse box rolls the window up into its title bar, as in Mac OS 8,
+    /// instead of minimizing it to the Dock.
+    public var collapseRollsUp = false
+    /// List view column widths the user dragged: "name", "date", "size", "kind".
+    public var columnWidths: [String: Int] = [:]
+    /// Bumped when a default changes, so older saved settings can be updated.
+    public var version = Settings.currentVersion
+    public static let currentVersion = 2
 
     public init() {}
 
@@ -48,5 +56,11 @@ public struct Settings: Codable, Equatable {
         defaultView = (try? c.decode(ViewMode.self, forKey: .defaultView)) ?? d.defaultView
         sortKey = (try? c.decode(SortKey.self, forKey: .sortKey)) ?? d.sortKey
         sortAscending = (try? c.decode(Bool.self, forKey: .sortAscending)) ?? d.sortAscending
+        collapseRollsUp = (try? c.decode(Bool.self, forKey: .collapseRollsUp)) ?? d.collapseRollsUp
+        columnWidths = (try? c.decode([String: Int].self, forKey: .columnWidths)) ?? d.columnWidths
+        let saved = (try? c.decode(Int.self, forKey: .version)) ?? 1
+        // version 1 started at 200%; the default is now 125%
+        if saved < 2 && scale == 2.0 { scale = 1.25 }
+        version = Settings.currentVersion
     }
 }

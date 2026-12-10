@@ -184,6 +184,7 @@ public final class Desk {
              .goHome, .goComputer, .goApplications, .goDesktop, .goDocuments, .goDownloads:
             return true
         case .undo: return !undoStack.isEmpty
+        case .minimize: return keyPanel != nil
         default: return keyPanel?.canPerform(c) ?? false
         }
     }
@@ -196,6 +197,10 @@ public final class Desk {
         func go(_ u: URL) {
             if let b = keyPanel as? BrowserPanel, !(b is ChooserPanel), !settings.openFoldersInNewWindows { b.navigate(to: u) }
             else { openBrowser(u) }
+        }
+        if c == .minimize {
+            if let p = keyPanel, !(host?.minimize(p) ?? false) { p.toggleCollapsed() }
+            return
         }
         switch c {
         case .newWindow: openBrowser(home)

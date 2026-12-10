@@ -13,6 +13,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         host = AppHost(desk: desk)
         desk.host = host
         NSApp.mainMenu = buildMenu()
+        // inside the app bundle macOS shows the icon itself; for swift run, use the source copy
+        if Bundle.main.url(forResource: "Y2KFM", withExtension: "icns") == nil {
+            let src = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("Resources/Y2KFM.icns")
+            if let img = NSImage(contentsOf: src) { NSApp.applicationIconImage = img }
+        }
         desk.start()
         NSApp.activate()
     }
@@ -135,6 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item("Applications", .goApplications, "a", [.command, .shift]),
         ])
         let window = menu("Window", [
+            item("Minimize", .minimize, "m"),
+            .separator(),
             NSMenuItem(title: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: ""),
         ])
         NSApp.windowsMenu = window

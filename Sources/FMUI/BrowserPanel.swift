@@ -23,7 +23,7 @@ open class BrowserPanel: Panel {
     var loadError: String?
 
     // mouse state
-    enum Part { case body, vbar, hbar, header(Int) }
+    enum Part { case body, vbar, hbar, header(Int), toolbar }
     var down: (x: Int, y: Int, item: URL?, onName: Bool, wasOnlySelected: Bool)?
     var marquee: (x0: Int, y0: Int, x1: Int, y1: Int, base: Set<URL>)?
     var scrollPress: (vertical: Bool, part: Int, grab: Int)?   // part: 1 back, 2 forward, 3 thumb, 4 page back, 5 page forward
@@ -31,9 +31,22 @@ open class BrowserPanel: Panel {
     var typed = "", typedAt = Date.distantPast
 
     // geometry
-    let placardH = 21, headerH = 17
+    let toolbarH = 27, placardH = 21, headerH = 17
+    /// The toolbar's Back, Forward and Enclosing Folder buttons; pressed one, and whether the mouse is on it.
+    var toolPress: (i: Int, inside: Bool)?
+    static let toolCommands: [Command] = [.back, .forward, .enclosing]
+    public func toolRect(_ i: Int) -> IRect { IRect(6 + i * 33 + (i == 2 ? 6 : 0), 3, 30, 20) }
     let cellW = 80, cellH = 66, rowH = 19
-    let dateW = 170, sizeW = 70, kindW = 130
+    /// Column widths: dragged by the user (kept in Settings), else these defaults.
+    /// While a border is being dragged the new width lives in `liveWidths`.
+    var liveWidths: [String: Int] = [:]
+    var columnResize: (key: String, startX: Int, startW: Int)?
+    static let columnKeys = ["name", "date", "size", "kind"]
+    static let columnMin = ["name": 80, "date": 60, "size": 40, "kind": 50]
+    func storedWidth(_ k: String) -> Int? { liveWidths[k] ?? desk.settings.columnWidths[k] }
+    var dateW: Int { storedWidth("date") ?? 170 }
+    var sizeW: Int { storedWidth("size") ?? 70 }
+    var kindW: Int { storedWidth("kind") ?? 130 }
 
     public init(desk: Desk, folder: URL) {
         self.folder = folder.canonical
@@ -42,8 +55,8 @@ open class BrowserPanel: Panel {
         sortAscending = desk.settings.sortAscending
         let big = mode == .list
         super.init(desk: desk, kind: .document, title: BrowserPanel.title(for: folder),
-                   width: big ? 540 : 440, height: big ? 300 : 260)
-        minW = 200; minH = 120
+                   width: big ? 540 : 440, height: big ? 327 : 287)
+        minW = 200; minH = 150
         reload()
     }
 
@@ -57,11 +70,11 @@ open class BrowserPanel: Panel {
     // MARK: layout
 
     open var footerH: Int { 0 }
-    var bodyTop: Int { placardH + (mode == .list ? headerH : 0) }
+    var bodyTop: Int { toolbarH + placardH + (mode == .list ? headerH : 0) }
     var bodyW: Int { max(1, contentW - 15) }
     var bodyH: Int { max(1, contentH - footerH - 15 - bodyTop) }
     var columns: Int { max(1, (bodyW - 8) / cellW) }
-    var nameW: Int { max(180, bodyW - (dateW + sizeW + kindW)) }
+    var nameW: Int { storedWidth("name") ?? max(180, bodyW - (dateW + sizeW + kindW)) }
     public var nameWidth: Int { nameW }
     var docW: Int { mode == .icons ? bodyW : nameW + dateW + sizeW + kindW }
     var docH: Int {
@@ -237,12 +250,13 @@ open class BrowserPanel: Panel {
     open override func drawContent(_ c: inout Bitmap) {
         let t = theme
         let ink = active ? t.text : t.dimText
+        drawToolbar(&c, ink)
         // the info placard
-        c.draw(t.placard(width: contentW, height: placardH - 1, active: active), at: 0, 0)
+        c.draw(t.placard(width: contentW, height: placardH - 1, active: active), at: 0, toolbarH)
         let info = loadError == nil
             ? "\(Format.items(items.count)), \(available.map { Format.size($0) } ?? "—") available" : "Can't open"
-        c.text(info, in: IRect(4, 2, contentW - 8, 16), ink, centered: true)
-        c.fill(0, placardH - 1, contentW, 1, active ? t.chrome.outline : RGB(0x88, 0x88, 0x88))
+        c.text(info, in: IRect(4, toolbarH + 2, contentW - 8, 16), ink, centered: true)
+        c.fill(0, toolbarH + placardH - 1, contentW, 1, active ? t.chrome.outline : RGB(0x88, 0x88, 0x88))
 
         if mode == .list { drawHeader(&c, ink) }
 
@@ -275,6 +289,98 @@ open class BrowserPanel: Panel {
 
     open func drawFooter(_ c: inout Bitmap) {}
 
+    /// The toolbar: Back, Forward and Enclosing Folder buttons, then where this folder is.
+    func drawToolbar(_ c: inout Bitmap, _ ink: RGB) {
+        let t = theme
+        c.draw(t.placard(width: contentW, height: toolbarH - 1, active: active), at: 0, 0)
+        c.fill(0, toolbarH - 1, contentW, 1, active ? t.chrome.outline : RGB(0x88, 0x88, 0x88))
+        for i in 0..<3 {
+            let r = toolRect(i)
+            let enabled = canPerform(BrowserPanel.toolCommands[i]) && active
+            let state: ControlState = !enabled ? .disabled : (toolPress.map { $0.i == i && $0.inside } ?? false) ? .pressed : .normal
+            c.draw(t.pushButton(width: r.w, height: r.h, state: state), at: r.x, r.y)
+            let col = t.buttonTextColor(state)
+            let cx = r.x + r.w / 2, cy = r.y + r.h / 2
+            switch i {
+            case 0:     // ◀
+                for k in 0..<5 { c.fill(cx - 3 + k, cy - k, 1, k * 2 + 1, col) }
+            case 1:     // ▶
+                for k in 0..<5 { c.fill(cx + 2 - k, cy - k, 1, k * 2 + 1, col) }
+            default:    // ▲ on a stem: up a folder
+                for k in 0..<5 { c.fill(cx - k, cy - 5 + k, k * 2 + 1, 1, col) }
+                c.fill(cx - 1, cy, 3, 5, col)
+            }
+        }
+        // the folder's path, home shortened to ~
+        let x = toolRect(2).maxX + 10
+        var path = folder.path
+        let home = FileManager.default.homeDirectoryForCurrentUser.canonical.path
+        if path == home { path = "~" } else if path.hasPrefix(home + "/") { path = "~" + path.dropFirst(home.count) }
+        let room = contentW - x - 6
+        if room > 20 {
+            // too long: drop leading folders, so the end of the path stays
+            var parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            var shown = path
+            while font.width(shown) > room && parts.count > 2 {
+                parts.removeFirst()
+                shown = "…/" + parts.joined(separator: "/")
+            }
+            c.text(font.truncated(shown, to: room), in: IRect(x, 6, room, 16), active ? ink : theme.dimText)
+        }
+    }
+
+    open override func contentPointer(x: Int, y: Int) -> PointerShape {
+        if columnResize != nil { return .resizeColumn }
+        if case .header(let hx)? = part(x, y), columnBorder(at: hx) != nil { return .resizeColumn }
+        return .arrow
+    }
+
+    func columnWidth(_ k: String) -> Int {
+        switch k { case "name": return nameW; case "date": return dateW; case "size": return sizeW; default: return kindW }
+    }
+
+    /// The column whose right border is at x (document coordinates), give or take 3 pixels.
+    func columnBorder(at x: Int) -> String? {
+        var edge = 0
+        for k in BrowserPanel.columnKeys {
+            edge += columnWidth(k)
+            if abs(x - edge) <= 3 { return k }
+        }
+        return nil
+    }
+
+    func setColumnWidth(_ k: String, _ w: Int) {
+        // fixing the name column's width keeps it from following the window
+        let name = nameW
+        desk.update {
+            $0.columnWidths[k] = w
+            if k != "name" && $0.columnWidths["name"] == nil { $0.columnWidths["name"] = name }
+        }
+        liveWidths = [:]
+        clampScroll()
+        redraw()
+    }
+
+    /// Makes a column just wide enough for its longest entry.
+    func fitColumn(_ k: String) {
+        let show = desk.settings.showExtensions
+        let now = Date()
+        var w: Int
+        switch k {
+        case "name":
+            w = rows.map { r -> Int in
+                let it = r.item
+                return 41 + r.depth * 16 + font.width(it.displayName(showExtension: show)) + 12
+            }.max() ?? 180
+        case "date": w = rows.map { font.width(Format.date($0.item.modified, withTime: true, now: now)) + 14 }.max() ?? 170
+        case "size": w = rows.map { font.width(Format.size($0.item.size)) + 16 }.max() ?? 70
+        default: w = rows.map { font.width($0.item.kindName) + 14 }.max() ?? 130
+        }
+        let header = ["name": "Name", "date": "Date Modified", "size": "Size", "kind": "Kind"][k] ?? ""
+        w = max(w, font.width(header) + (k == "name" ? 30 : 12), BrowserPanel.columnMin[k] ?? 40)
+        setColumnWidth(k, w)
+    }
+
     func drawHeader(_ c: inout Bitmap, _ ink: RGB) {
         let t = theme
         let cols: [(String, SortKey, Int)] = [("Name", .name, nameW), ("Date Modified", .modified, dateW),
@@ -282,9 +388,9 @@ open class BrowserPanel: Panel {
         var x = -scrollX
         for (i, col) in cols.enumerated() {
             let w = i == cols.count - 1 ? max(col.2, contentW - 15 - x) : col.2
-            c.draw(t.listHeader(width: w, height: headerH, selected: col.1 == sortKey), at: x, placardH)
+            c.draw(t.listHeader(width: w, height: headerH, selected: col.1 == sortKey), at: x, toolbarH + placardH)
             let tx = i == 0 ? x + 24 : x + 5
-            c.text(col.0, in: IRect(tx, placardH + 1, w - (tx - x) - 4, 15), ink)
+            c.text(col.0, in: IRect(tx, toolbarH + placardH + 1, w - (tx - x) - 4, 15), ink)
             x += w
         }
     }
@@ -364,7 +470,8 @@ open class BrowserPanel: Panel {
     func part(_ x: Int, _ y: Int) -> Part? {
         if vbar.contains(x, y) && y < vbar.maxY - 1 { return .vbar }
         if hbar.contains(x, y) && x < hbar.maxX - 1 { return .hbar }
-        if mode == .list && y >= placardH && y < placardH + headerH { return .header(x + scrollX) }
+        if y < toolbarH { return .toolbar }
+        if mode == .list && y >= toolbarH + placardH && y < toolbarH + placardH + headerH { return .header(x + scrollX) }
         if y >= bodyTop && y < bodyTop + bodyH && x < bodyW { return .body }
         return nil
     }
@@ -375,7 +482,19 @@ open class BrowserPanel: Panel {
         switch p {
         case .vbar: scrollBarDown(vertical: true, x - vbar.x, y - vbar.y)
         case .hbar: scrollBarDown(vertical: false, x - hbar.x, y - hbar.y)
-        case .header(let hx): headerClick(hx)
+        case .header(let hx):
+            // on a column's right border: drag to resize, double-click to fit the column
+            if !rightClick, let k = columnBorder(at: hx) {
+                if clicks == 2 { fitColumn(k); return }
+                columnResize = (k, hx, columnWidth(k))
+                return
+            }
+            headerClick(hx)
+        case .toolbar:
+            if rightClick { return }
+            for i in 0..<3 where toolRect(i).contains(x, y) && canPerform(BrowserPanel.toolCommands[i]) {
+                toolPress = (i, true); redraw()
+            }
         case .body: bodyDown(x, y - bodyTop, clicks: clicks, mods: mods, right: rightClick)
         }
     }
@@ -442,6 +561,17 @@ open class BrowserPanel: Panel {
     }
 
     open override func contentMouseDragged(x: Int, y: Int, mods: Mods) {
+        if let r = columnResize {
+            liveWidths[r.key] = max(BrowserPanel.columnMin[r.key] ?? 40, r.startW + (x + scrollX - r.startX))
+            clampScroll()
+            redraw()
+            return
+        }
+        if var p = toolPress {
+            let inside = toolRect(p.i).contains(x, y)
+            if inside != p.inside { p.inside = inside; toolPress = p; redraw() }
+            return
+        }
         if let s = scrollPress { scrollBarDrag(s, x, y); return }
         let dx = x + scrollX, dy = y - bodyTop + scrollY
         if var m = marquee {
@@ -469,6 +599,17 @@ open class BrowserPanel: Panel {
     }
 
     open override func contentMouseUp(x: Int, y: Int, mods: Mods) {
+        if let r = columnResize {
+            columnResize = nil
+            if let w = liveWidths[r.key] { setColumnWidth(r.key, w) }
+            return
+        }
+        if let p = toolPress {
+            toolPress = nil
+            redraw()
+            if p.inside { perform(BrowserPanel.toolCommands[p.i]) }
+            return
+        }
         if scrollPress != nil { scrollPress = nil; redraw(); return }
         if marquee != nil { marquee = nil; redraw(); desk.host?.menuStateChanged(); return }
         guard let d = down else { return }
@@ -502,14 +643,13 @@ open class BrowserPanel: Panel {
         let pos = v ? y : x
         let canScroll = v ? docH > bodyH : docW > bodyW
         guard canScroll, active else { return }
-        let arrows = len - 31
-        let ts = theme.scrollThumbLength(vertical: v)
-        let room = max(1, arrows + 1 - ts)
+        let g = theme.scrollBarGeometry(vertical: v, length: len)
+        let ts = g.thumbLength
         let frac = v ? Double(scrollY) / Double(max(1, docH - bodyH)) : Double(scrollX) / Double(max(1, docW - bodyW))
-        let tp = Int((Double(room) * frac).rounded())
+        let tp = g.thumbStart(frac)
         let part: Int
-        if pos >= arrows && pos < arrows + 15 { part = 1 }
-        else if pos >= arrows + 15 { part = 2 }
+        if g.back.contains(pos) { part = 1 }
+        else if g.forward.contains(pos) { part = 2 }
         else if pos >= tp && pos < tp + ts { part = 3 }
         else { part = pos < tp ? 4 : 5 }
         scrollPress = (v, part, pos - tp)
@@ -537,9 +677,9 @@ open class BrowserPanel: Panel {
         let r = s.vertical ? vbar : hbar
         let len = s.vertical ? r.h : r.w
         let pos = s.vertical ? y - r.y : x - r.x
-        let ts = theme.scrollThumbLength(vertical: s.vertical)
-        let room = max(1, len - 31 + 1 - ts)
-        let frac = min(1, max(0, Double(pos - s.grab) / Double(room)))
+        let g = theme.scrollBarGeometry(vertical: s.vertical, length: len)
+        let room = max(1, g.travel.count - g.thumbLength)
+        let frac = min(1, max(0, Double(pos - s.grab - g.travel.lowerBound) / Double(room)))
         if s.vertical { scrollY = Int(frac * Double(max(0, docH - bodyH))) }
         else { scrollX = Int(frac * Double(max(0, docW - bodyW))) }
         clampScroll()

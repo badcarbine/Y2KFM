@@ -9,7 +9,7 @@ public final class SettingsPanel: DialogPanel {
     var removeButton: Button!
 
     public init(desk: Desk) {
-        super.init(desk: desk, kind: .document, title: "Y2KFM Settings", width: 380, height: 384)
+        super.init(desk: desk, kind: .document, title: "Y2KFM Settings", width: 380, height: 406)
         rebuild()
     }
 
@@ -52,7 +52,7 @@ public final class SettingsPanel: DialogPanel {
         let pct = Int((s.scale * 100).rounded())
         widgets.append(Label("Window size: \(pct)%", IRect(14, y, w - 28, 16)))
         y += 18
-        let idx = Settings.scales.firstIndex { abs($0 - s.scale) < 0.01 } ?? 4
+        let idx = Settings.scales.firstIndex { abs($0 - s.scale) < 0.01 } ?? 1
         let slider = Slider(IRect(14, y, w - 28, 24), values: Settings.scales, index: idx) { [weak self] i in
             self?.desk.update { $0.scale = Settings.scales[i] }
             self?.rebuildSoon()
@@ -76,6 +76,9 @@ public final class SettingsPanel: DialogPanel {
         y += 22
         widgets.append(CheckBox("Show file extensions", IRect(14, y, w - 28, 18), value: s.showExtensions) {
             [weak self] v in self?.desk.update { $0.showExtensions = v } })
+        y += 22
+        widgets.append(CheckBox("Collapse box rolls up the window", IRect(14, y, w - 28, 18), value: s.collapseRollsUp) {
+            [weak self] v in self?.desk.update { $0.collapseRollsUp = v } })
         redraw()
     }
 

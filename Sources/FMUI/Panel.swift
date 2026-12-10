@@ -58,7 +58,19 @@ open class Panel {
         }
         if let p = pressedBox, p.inside {
             let r = p.which == 0 ? l.closeBox : (p.which == 1 ? l.collapseBox : l.zoomBox)
-            if let r = r, let b = theme.pressedWindowBox(p.which, utility: kind == .utility) { img.draw(b, at: r.x, r.y) }
+            if let r = r {
+                if let b = theme.pressedWindowBox(p.which, utility: kind == .utility) {
+                    img.draw(b, at: r.x, r.y)
+                } else {
+                    // schemes without a pressed picture: darken the box
+                    for y in r.y..<min(r.maxY, img.height) { for x in r.x..<min(r.maxX, img.width) {
+                        let v = img[x, y]
+                        if v >> 24 == 0 { continue }
+                        let rr = (v >> 16 & 0xFF) * 3 / 5, gg = (v >> 8 & 0xFF) * 3 / 5, bb = (v & 0xFF) * 3 / 5
+                        img[x, y] = (v & 0xFF00_0000) | rr << 16 | gg << 8 | bb
+                    } }
+                }
+            }
         }
         if !collapsed && contentW > 0 && contentH > 0 {
             var c = Bitmap(width: contentW, height: contentH, fill: contentBackground.argb)
@@ -96,6 +108,11 @@ open class Panel {
             unzoomedSize = (contentW, contentH)
             setContentSize(ideal.0, ideal.1)
         }
+    }
+
+    /// The collapse box minimizes to the Dock, or rolls the window up if Settings says so.
+    open func collapseBoxClicked() {
+        if desk.settings.collapseRollsUp || collapsed || !(desk.host?.minimize(self) ?? false) { toggleCollapsed() }
     }
 
     open func toggleCollapsed() {
@@ -181,7 +198,7 @@ open class Panel {
             if p.inside {
                 switch p.which {
                 case 0: requestClose()
-                case 1: toggleCollapsed()
+                case 1: collapseBoxClicked()
                 default: zoom()
                 }
             }
@@ -193,6 +210,14 @@ open class Panel {
             contentMouseUp(x: x - l.content.x, y: y - l.content.y, mods: mods)
         }
     }
+
+    /// The pointer over a point of the window (window coordinates).
+    public func pointer(x: Int, y: Int) -> PointerShape {
+        let c = frameLayout().content
+        guard !collapsed, c.contains(x, y) else { return .arrow }
+        return contentPointer(x: x - c.x, y: y - c.y)
+    }
+    open func contentPointer(x: Int, y: Int) -> PointerShape { .arrow }
 
     public func scrollWheel(dx: Double, dy: Double) {
         if !collapsed { contentScroll(dx: dx, dy: dy) }
