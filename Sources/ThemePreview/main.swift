@@ -49,9 +49,9 @@ func finderWindow(_ x: Int, _ y: Int, _ cw: Int, _ ch: Int, title: String, activ
     let c = place(img, l, x, y, title: title)
     let ink = active ? theme.text : theme.dimText
     // the info placard
-    scene.draw(theme.placard(width: cw, height: 20), at: c.x, c.y)
+    scene.draw(theme.placard(width: cw, height: 20, active: active), at: c.x, c.y)
     text(list ? "6 items, 212.4 GB available" : "3 items, 212.4 GB available", c.x, c.y + 3, cw, 14, ink, center: true)
-    scene.fill(c.x, c.y + 20, cw, 1, theme.chrome.outline)
+    scene.fill(c.x, c.y + 20, cw, 1, active ? theme.chrome.outline : RGB(0x88, 0x88, 0x88))
     var top = c.y + 21
     if list {
         let cols: [(String, Int)] = [("Name", 170), ("Date Modified", 140), ("Size", cw - 15 - 310)]

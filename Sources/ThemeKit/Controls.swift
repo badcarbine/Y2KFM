@@ -302,15 +302,19 @@ extension Theme {
 extension Theme {
     /// A raised strip, like the Finder's "3 items, 2 GB available" bar or a
     /// list-view column title.
-    public func placard(width w: Int, height h: Int, pressed: Bool = false) -> Bitmap {
+    public func placard(width w: Int, height h: Int, pressed: Bool = false, active: Bool = true) -> Bitmap {
         if isLayoutScheme, let p = cicn(pressed ? -9790 : -9791) {
             return p.stretched(w, h, corner: corner(pressed ? -9790 : -9791, default: 3), solid: true)
         }
         let c = platinumColors(.document, active: true)
+        // in an inactive window the placard is flat, in the window's light face colour
+        let flat = platinumColors(.document, active: false).face
         var out = Bitmap(width: w, height: h)
+        if !active { out.fill(0, 0, w, h, flat); return out }
+        // its highlight is a step darker than the window frame's
         out.fill(0, 0, w, h, pressed ? c.shadow : c.face)
-        out.fill(0, 0, w, 1, pressed ? c.outline : c.light)
-        out.fill(0, 0, 1, h, pressed ? c.outline : c.light)
+        out.fill(0, 0, w, 1, pressed ? c.outline : flat)
+        out.fill(0, 0, 1, h, pressed ? c.outline : flat)
         out.fill(w - 1, 1, 1, h - 1, pressed ? c.face : c.shadow)
         out.fill(1, h - 1, w - 1, 1, pressed ? c.face : c.shadow)
         return out

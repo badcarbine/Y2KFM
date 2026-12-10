@@ -84,7 +84,7 @@ extension Theme {
         let w = cw + g.left + g.right
         let h = collapsed ? g.top - g.well + 2 : ch + g.top + g.bottom
         let c = platinumColors(kind, active: active)
-        let shadowColor = platinumColors(kind, active: true).outline
+        let shadowColor = c.outline          // the shadow is the outline colour: dark when active, light when not
         var img = Bitmap(width: w + 1, height: h + 1)
 
         // drop shadow
